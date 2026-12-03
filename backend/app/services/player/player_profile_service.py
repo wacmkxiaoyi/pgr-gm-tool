@@ -12,6 +12,7 @@ from backend.app.db.models import PlayerProfileRecord, UpdatePlayerProfilePayloa
 from backend.app.db.models.player_items import INVENTORY_COLLECTION_NAME
 from backend.app.db.models.player_profile import PLAYER_BACKGROUND_ID_FIELD, PLAYER_DATA_SCHEMA_PATH, PLAYER_DOCUMENT_FIELD_PATHS, PLAYER_HEAD_FRAME_ID_FIELD, PLAYER_PROFILE_ITEM_FIELD_MAP, PLAYER_COLLECTION_NAME
 from backend.app.services.db_schema_runtime import DatabaseSchemaRuntime, CompiledCollectionSchema
+from backend.app.services.player.inventory_creation import insert_inventory_or_read_winner
 from backend.app.services.player.player_items_service import PlayerItemsService
 from backend.app.services.player.player_profile import (
     get_player_portrait_frame_validity_map,
@@ -264,30 +265,28 @@ class PlayerProfileService:
         client = create_mongo_client(self._settings)
         try:
             collection = client[self._settings.mongo_db][INVENTORY_COLLECTION_NAME]
-            document = await collection.find_one(
-                {"uid": Int64(uid)},
-                {"items": 1},
-            )
-
-            if isinstance(document, dict):
-                raw_items = document.get("items") if isinstance(document.get("items"), list) else []
-                item_found = any(
-                    isinstance(raw_item, dict) and parse_optional_int(raw_item.get("_id")) == item_id
-                    for raw_item in raw_items
-                )
+            uid_filter = {"uid": Int64(uid)}
+            document = await collection.find_one(uid_filter, {"items": 1})
+            for _ in range(3):
+                if document is None:
+                    new_item = self._items_service.inventory_item_template(item_id, quantity)
+                    document = await insert_inventory_or_read_winner(collection, {**uid_filter, "items": [new_item]})
+                    if document is None:
+                        return True
+                bag_filter = {"_id": document["_id"], **uid_filter}
                 result = await collection.update_one(
-                    {"_id": document.get("_id"), "items._id": item_id} if item_found else {"_id": document.get("_id")},
-                    {"$set": {"items.$.Count": Int64(quantity)}} if item_found else {
-                        "$push": {"items": self._items_service.inventory_item_template(item_id, quantity)},
-                    },
+                    {**bag_filter, "items._id": item_id}, {"$set": {"items.$.Count": Int64(quantity)}},
                 )
-                return result.matched_count > 0
-
-            result = await collection.insert_one({
-                "uid": Int64(uid),
-                "items": [self._items_service.inventory_item_template(item_id, quantity)],
-            })
-            return bool(result.inserted_id)
+                if result.matched_count:
+                    return True
+                new_item = self._items_service.inventory_item_template(item_id, quantity)
+                result = await collection.update_one(
+                    {**bag_filter, "items._id": {"$ne": item_id}}, {"$push": {"items": new_item}},
+                )
+                if result.matched_count:
+                    return True
+                document = await collection.find_one(uid_filter, {"items": 1})
+            return False
         finally:
             with contextlib.suppress(Exception):
                 client.close()

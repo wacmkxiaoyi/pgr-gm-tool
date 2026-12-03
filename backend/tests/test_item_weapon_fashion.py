@@ -108,7 +108,7 @@ def test_mixed_grant_routes_tickets_and_preserves_inventory_metadata(monkeypatch
     ])) == {"added_count": 2, "created_count": 0, "updated_count": 2}
     assert writes == [
         ("characters", {"$set": {"weaponFashions.$.ExpireTime": 0}}),
-        ("inventory", {"$set": {"items.$[item_60].Count": 8}}),
+        ("inventory", {"$inc": {"items.$[item_60].Count": 3}}),
     ]
 
 

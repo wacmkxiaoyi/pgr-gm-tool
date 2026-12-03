@@ -266,7 +266,7 @@ def test_add_existing_item_updates_only_count_preserving_purchase_metadata(monke
     monkeypatch.setattr(player_items_service, "create_mongo_client", lambda _: Client({"inventory": collection}))
     service = PlayerItemsService(SimpleNamespace(mongo_db="test"), DatabaseSchemaRuntime())
     asyncio.run(service.add_inventory_items(42, [{"item_id": 100, "quantity": 3}]))
-    assert collection.updates[0][1] == {"$set": {"items.$[item_100].Count": Int64(8)}}
+    assert collection.updates[0][1] == {"$inc": {"items.$[item_100].Count": Int64(3)}}
 
 
 def test_bulk_max_preserves_skipped_character_and_assets(monkeypatch):

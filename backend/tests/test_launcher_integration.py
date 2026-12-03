@@ -18,6 +18,8 @@ from backend.app.services.server_control import ServerController
 def local_build(tmp_path, monkeypatch, request):
     macos = request.param == 'macos'
     monkeypatch.setattr(launcher, 'sys', SimpleNamespace(platform='darwin' if macos else 'win32'))
+    monkeypatch.setattr(launcher, '_listening', lambda _: False)
+    monkeypatch.setattr(launcher.psutil, 'process_iter', lambda *args: [])
     monkeypatch.setattr(Path, 'home', classmethod(lambda cls: tmp_path))
     base = tmp_path / 'Library' / 'Application Support' if macos else tmp_path
     root = base / 'AscNetLauncher' / 'local'
@@ -76,7 +78,7 @@ def test_default_discovery_overrides_paths_ports_and_uri(local_build):
                          'MONGO_PORT': 3, 'MONGO_URI': 'mongodb://wrong:1/other'})
     assert settings.launcher_build == local_build
     assert settings.server_path == str(local_build.server_directory)
-    assert settings.server_config_path == local_build.config_path
+    assert settings.server_config_path == local_build.config_editor_path
     assert settings.server_binary_file == 'AscNet.dll'
     assert not settings.enable_server_management
     assert (settings.sdk_server_port, settings.game_server_port, settings.mongo_port) == (42001, 42002, 42003)
@@ -127,7 +129,7 @@ def test_present_invalid_state_reports_error(local_build, change):
                                    {'Debug': False, 'ShowInspector': True},
                                    {'Debug': True, 'ShowInspector': True}],
                          ids=['defaults', 'disabled', 'debug', 'inspector', 'both'])
-def test_config_save_updates_running_and_persistent_copies(local_build, client):
+def test_config_save_preserves_build_ports_and_client_options(local_build, client):
     settings = Settings()
     config = json.loads(settings.read_server_config_text())
     config['VerboseLevel'] = 'Information'
@@ -151,6 +153,103 @@ def test_config_save_updates_running_and_persistent_copies(local_build, client):
     with pytest.raises(ValueError, match='must match'):
         settings.write_server_config_text(json.dumps(config))
     assert settings.read_server_config_text() == text
+
+
+@pytest.fixture
+def mac_runtime(local_build, monkeypatch, request):
+    if request.node.callspec.params['local_build'] != 'macos':
+        pytest.skip('macOS Launcher reuse')
+    build = local_build
+    live_ports = set()
+    processes = []
+    monkeypatch.setattr(launcher, '_listening', live_ports.__contains__)
+    monkeypatch.setattr(launcher.psutil, 'process_iter', lambda *args: processes)
+
+    def start(mongo_port, *, ports=None, config_after_start=False):
+        config = json.loads(build.persistent_config_path.read_text())
+        config['Database']['Port'] = mongo_port
+        build.config_path.write_text(json.dumps(config))
+        configured_ports = (build.sdk_port, build.game_port) if ports is None else ports
+        live_ports.update(configured_ports)
+        created = build.config_path.stat().st_mtime + (-1 if config_after_start else 1)
+        processes[:] = [SimpleNamespace(
+            info={'exe': str(build.dotnet), 'cmdline': [str(build.dotnet), str(build.server_dll)]},
+            cwd=lambda: str(build.resource_directory), create_time=lambda: created, is_running=lambda: True,
+            net_connections=lambda **_: [SimpleNamespace(status=launcher.psutil.CONN_LISTEN,
+                laddr=SimpleNamespace(ip='127.0.0.1', port=port)) for port in configured_ports],
+        )]
+
+    return build, live_ports, processes, start
+
+
+def test_macos_running_build_with_reused_mongo(mac_runtime):
+    build, _, _, start = mac_runtime
+    start(27017)
+    settings = Settings()
+    assert settings.mongo_port == 27017
+    assert '127.0.0.1:27017/asc_net' in settings.build_mongo_uri()
+    assert json.loads(settings.read_server_config_text())['Database']['Port'] == build.mongo_port
+    runtime = build.config_path.read_bytes()
+    config = json.loads(settings.read_server_config_text())
+    config['VerboseLevel'] = 'Information'
+    settings.write_server_config_text(json.dumps(config))
+    assert build.config_path.read_bytes() == runtime
+    assert json.loads(build.persistent_config_path.read_text()) == config
+
+
+def test_macos_stale_runtime_and_database_change_require_restart(mac_runtime, monkeypatch):
+    from backend.app import db
+
+    build, live_ports, processes, start = mac_runtime
+    start(27017)
+    live_ports.clear()
+    processes.clear()
+    settings = Settings()
+    assert f'127.0.0.1:{build.mongo_port}/asc_net' in settings.build_mongo_uri()
+    start(build.mongo_port)
+    assert settings.build_mongo_uri()
+    start(27017)
+    monkeypatch.setattr(db, 'AsyncIOMotorClient', lambda *args, **kwargs: pytest.fail('must not open MongoDB'))
+    with pytest.raises(launcher.LauncherDatabaseError, match='Restart GM'):
+        db.create_mongo_client(settings)
+    with pytest.raises(launcher.LauncherDatabaseError, match='Restart GM'):
+        settings.reload_server_runtime_config()
+    restarted = Settings()
+    assert restarted.mongo_port == 27017
+    live_ports.clear()
+    processes.clear()
+    with pytest.raises(launcher.LauncherDatabaseError, match='Restart GM'):
+        restarted.build_mongo_uri()
+
+
+@pytest.mark.parametrize('case', ['external-default', 'other-build', 'starting', 'late-config', 'unexpected-port'])
+def test_macos_unverified_server_blocks_database_access(mac_runtime, case):
+    build, live_ports, processes, start = mac_runtime
+    settings = Settings()
+    if case == 'external-default':
+        live_ports.update((8080, 2335))
+    elif case == 'other-build':
+        start(27017)
+        processes[0].info['cmdline'][1] = str(build.server_dll.with_name('Other.dll'))
+    elif case == 'starting':
+        start(27017, ports=())
+    elif case == 'late-config':
+        start(27017, config_after_start=True)
+    else:
+        start(27018)
+    for operation in (Settings, settings.build_mongo_uri):
+        with pytest.raises(launcher.LauncherDatabaseError, match='ASCNET_LAUNCHER_PATH'):
+            operation()
+
+
+def test_windows_runtime_still_requires_the_build_mongo_port(local_build):
+    if launcher.sys.platform != 'win32':
+        pytest.skip('Windows Launcher')
+    config = json.loads(local_build.config_path.read_text())
+    config['Database']['Port'] = 27017
+    local_build.config_path.write_text(json.dumps(config))
+    with pytest.raises(ValueError, match='must match'):
+        Settings()
 
 
 def test_exact_dotnet_and_dll_process_matching(local_build, monkeypatch):
@@ -338,7 +437,7 @@ def test_start_installs_persistent_config_before_spawning(local_build, monkeypat
     content = json.dumps(config).encode()
     (local_build.root / 'config.json').write_bytes(content)
     # Launcher mod toggles change the persistent copy after GM settings were loaded.
-    assert settings.read_server_config_text().encode() != content
+    assert local_build.config_path.read_bytes() != content
     runtime = LauncherRuntime(local_build)
     monkeypatch.setattr(launcher_runtime, 'matching_servers', lambda _: [])
     monkeypatch.setattr(runtime, '_matching_mongo', lambda: True)

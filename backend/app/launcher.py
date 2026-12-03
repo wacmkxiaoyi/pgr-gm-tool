@@ -3,10 +3,42 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import sys
 import tempfile
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+
+import psutil
+
+
+MACOS_REUSE_MONGO_PORT = 27017
+MACOS_REUSE_SERVER_PORTS = (8080, 2335)
+
+
+class LauncherDatabaseError(RuntimeError):
+    """The database selected for this GM session can no longer be verified."""
+
+
+def _listening(port: int) -> bool:
+    try:
+        with socket.create_connection(('127.0.0.1', port), timeout=0.25):
+            return True
+    except OSError:
+        return False
+
+
+def _build_server_processes(build: LauncherBuild) -> Iterator[psutil.Process]:
+    for process in psutil.process_iter(['exe', 'cmdline']):
+        try:
+            exe = process.info.get('exe')
+            args = process.info.get('cmdline') or []
+            if (exe and Path(exe).resolve() == build.dotnet and len(args) >= 2
+                    and Path(args[1]).is_absolute() and Path(args[1]).resolve() == build.server_dll):
+                yield process
+        except (psutil.Error, OSError, ValueError):
+            continue
 
 
 def running_under_wine() -> bool:
@@ -47,6 +79,14 @@ class LauncherBuild:
         return self.resource_directory / 'Configs' / 'config.json'
 
     @property
+    def persistent_config_path(self) -> Path:
+        return self.root / 'config.json'
+
+    @property
+    def config_editor_path(self) -> Path:
+        return self.persistent_config_path if sys.platform == 'darwin' else self.config_path
+
+    @property
     def origin(self) -> str:
         return f'http://127.0.0.1:{self.sdk_port}'
 
@@ -62,18 +102,60 @@ class LauncherBuild:
             command.extend(['--setParameter', 'diagnosticDataCollectionEnabled=false'])
         return command
 
-    def validate_config(self, config: dict) -> None:
+    def validate_config(self, config: dict, *, runtime: bool = False) -> None:
         if not isinstance(config, dict):
             raise ValueError('Launcher configuration must be a JSON object')
         for name, port in (('GameServer', self.game_port), ('Database', self.mongo_port)):
             value = config.get(name, {})
-            if not isinstance(value, dict) or value.get('Host') != '127.0.0.1' or value.get('Port') != port:
+            allowed = {port}
+            if runtime and name == 'Database' and sys.platform == 'darwin':
+                allowed.add(MACOS_REUSE_MONGO_PORT)
+            if (not isinstance(value, dict) or value.get('Host') != '127.0.0.1'
+                    or type(value.get('Port')) is not int or value['Port'] not in allowed):
                 raise ValueError(f'Launcher {name}.Host/Port must match build-state.json (127.0.0.1:{port})')
         if config.get('Database', {}).get('Name') != 'asc_net':
             raise ValueError('Launcher Database.Name must be asc_net')
 
+    def connection_config(self) -> dict:
+        if sys.platform != 'darwin':
+            config = json.loads(self.config_path.read_text(encoding='utf-8-sig'))
+            self.validate_config(config)
+            return config
+
+        persistent = json.loads(self.persistent_config_path.read_text(encoding='utf-8-sig'))
+        self.validate_config(persistent)
+        ports = {self.sdk_port, self.game_port}
+        processes = list(_build_server_processes(self))
+        if not processes and not any(_listening(port) for port in ports):
+            # Launcher can still reuse a server on the hand-run defaults.
+            # Those listeners alone say nothing about its database.
+            if not all(_listening(port) for port in MACOS_REUSE_SERVER_PORTS):
+                return persistent
+        elif len(processes) == 1:
+            process = processes[0]
+            # The status endpoint doesn't identify the build or its database.
+            # Confirm both listeners and that the config predates this process.
+            try:
+                listeners = {conn.laddr.port for conn in process.net_connections(kind='tcp4')
+                             if conn.status == psutil.CONN_LISTEN and conn.laddr.ip in ('127.0.0.1', '0.0.0.0')}
+                if ports <= listeners and Path(process.cwd()).resolve() == self.resource_directory:
+                    with self.config_path.open(encoding='utf-8-sig') as file:
+                        runtime = json.load(file)
+                        if os.fstat(file.fileno()).st_mtime <= process.create_time():
+                            self.validate_config(runtime, runtime=True)
+                            if process.is_running():
+                                return runtime
+            except (OSError, ValueError, psutil.Error):
+                pass
+
+        raise LauncherDatabaseError(
+            'Cannot verify which MongoDB AscNet is using. If Launcher is starting, wait until it is ready '
+            'and restart GM. If it is reusing an external server, disable Launcher discovery '
+            '(ASCNET_LAUNCHER_PATH="") and configure the verified connection.'
+        )
+
     def install_runtime_config(self) -> None:
-        source = self.root / 'config.json'
+        source = self.persistent_config_path
         content = source.read_bytes()
         self.validate_config(json.loads(content))
         target = self.server_directory / 'Configs' / 'config.json'
@@ -119,7 +201,7 @@ def load_launcher_build(path: str) -> LauncherBuild | None:
         build = LauncherBuild(root, *directories, *executables, *ports)
         if not build.server_dll.is_file():
             raise ValueError('serverDirectory does not contain AscNet.dll')
-        config = json.loads(build.config_path.read_text(encoding='utf-8-sig'))
+        config = json.loads(build.config_editor_path.read_text(encoding='utf-8-sig'))
         build.validate_config(config)
         return build
     except (OSError, ValueError, KeyError, TypeError) as error:

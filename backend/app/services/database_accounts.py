@@ -49,21 +49,6 @@ class DatabaseAccountsService:
 
         return document is not None
 
-    async def update_account_password(self, uid: int, password: str) -> bool:
-        if not self._get_account_schema().allows_field("password"):
-            return False
-
-        client = create_mongo_client(self._settings)
-
-        try:
-            collection = client[self._settings.mongo_db][ACCOUNT_COLLECTION_NAME]
-            result = await collection.update_one({"uid": uid}, {"$set": {"password": password}})
-        finally:
-            with contextlib.suppress(Exception):
-                client.close()
-
-        return result.matched_count > 0
-
     async def delete_account(self, uid: int) -> bool:
         client = create_mongo_client(self._settings)
 

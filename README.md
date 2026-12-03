@@ -2,7 +2,7 @@
 
 A FastAPI-based administration tool for PGR private servers (e.g., `AscNet`) and player data. The backend serves the static frontend, so only one process is required to run the application.
 
-> Current support: InfiniteLoop 4.9, synchronized with commit `8fe0b0ad9109e6554e9a9b465e8293751509b635` (Launcher 1.0.28). GM resources remain from the previously imported PGR_Data snapshot; the latest EN stage-name changes are pending a refreshed source.
+> Current support: InfiniteLoop 4.9 (`f00f3396d3ca5c672389169eb65f41f36fd13383`, Launcher 1.0.33). GM resources remain from the previously imported PGR_Data snapshot; the latest EN stage-name changes are pending a refreshed source.
 
 >[!TIP]
 >If you have any setup question about this tool, it is a good choice to use "Chat with Copilot"
@@ -66,7 +66,9 @@ Install Python 3.12+ and run from the project directory:
 bash quick_start.sh
 ```
 
-The script creates `.venv`, installs dependencies and starts the application. With the native macOS AscNet Launcher, the application automatically reads `~/Library/Application Support/AscNetLauncher/local/build-state.json` and uses its native .NET/MongoDB paths and assigned ports. Complete Launcher setup first. Server process management defaults to disabled; use `--ENABLE_SERVER_MANAGEMENT true` to enable GM's server controls.
+The script creates `.venv`, installs dependencies and starts the application. With the native macOS AscNet Launcher, the application automatically reads `~/Library/Application Support/AscNetLauncher/local/build-state.json`. Complete Launcher setup first. Server process management defaults to disabled; use `--ENABLE_SERVER_MANAGEMENT true` to enable GM's server controls.
+
+On macOS, GM reads the verified running build's MongoDB port, including `27017` when Launcher reuses an existing MongoDB. With no server running it uses the build's configured port and ignores a leftover runtime override. The config editor writes the Launcher library's persistent `config.json`, which is used on the next server start. If the database port changes, restart GM before editing player data. If Launcher reuses an external AscNet server whose database GM cannot verify, disable discovery (`ASCNET_LAUNCHER_PATH=""`) and configure the verified server and MongoDB connection explicitly.
 
 To use a different Launcher root:
 
@@ -151,7 +153,9 @@ Daily and weekly task resets follow the server's configured reset boundaries. Th
 
 Clash Reflection's legacy anchor-skipped payout repair runs on server login, once per eligible run, using the saved rotation history and inventory claim receipts. New payouts record `terminal_paid_group_id` and `terminal_skipped_score`; GM edits preserve these markers, timestamps and receipts. Changing balances or stage records does not perform the repair or recalculate War Zone area best scores or Pain Cage Intensive Battle strategy score bonuses. War Zone areas retain independent best scores even when they share a stage.
 
-GM edits preserve the server's `/warzone` difficulty fluctuation and zone override, area/stage best-run wave records, and `/ppc` Intensive Battle boss/weakness selections. War Zone wave records are keyed by both area and stage, so areas sharing a stage keep separate timers and scores. Raw stage edits do not reset these records, challenge attempts or weekly progression. `/warzone dmg` changes install-wide scoring in the server runtime's `Configs/simulated_battlefield.local.json`; it is separate from player data and GM's `config.json` editor. Launcher 1.0.28 retains the version-1 build-state contract; client patch updates remain managed by Launcher Setup/Play.
+GM edits preserve the server's `/warzone` difficulty fluctuation and zone override, area/stage best-run wave records, `/ppc` Intensive Battle boss/weakness selections, and pending TRPG punishment fights. War Zone wave records are keyed by both area and stage, so areas sharing a stage keep separate timers and scores. Raw stage edits do not reset these records, challenge attempts or weekly progression. `/warzone dmg` changes install-wide scoring in the server runtime's `Configs/simulated_battlefield.local.json`; it is separate from player data and GM's `config.json` editor. Launcher 1.0.33 retains the version-1 build-state contract; client patch updates remain managed by Launcher Setup/Play.
+
+Back up MongoDB before starting an upgraded InfiniteLoop server. When creating unique identity indexes, the server may archive duplicate documents rather than merge their data. GM account password reset is disabled in both the UI and API.
 
 Stage management edits raw completion records only. It does not synchronize CerberusGame story points, route choices, star-reward claims, or activity teams; those are separate server-owned activity state.
 

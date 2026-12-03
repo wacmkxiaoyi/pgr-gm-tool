@@ -138,6 +138,14 @@
             }
           }
         },
+        "pending_punish_stage_id": {
+          "type": "number",
+          "default": 0
+        },
+        "pending_punish_examine_id": {
+          "type": "number",
+          "default": 0
+        },
         "reward_seq": {
           "type": "number",
           "default": 0

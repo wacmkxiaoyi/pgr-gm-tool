@@ -42,6 +42,8 @@ def _trpg_sample(examining=True):
             'examine': {'examine': 6, 'action': 7, 'round': 2,
                         'scores': [{'role': 1, 'score': 9}, {'role': 2, 'score': 0}],
                         'carried': 12} if examining else None,
+            'pending_punish_stage_id': 10003 if examining else 0,
+            'pending_punish_examine_id': 6 if examining else 0,
             'reward_seq': Int64(2**40 + 2),
         },
         'trpg_maze': {'finished_cards': [8, 9]},
@@ -64,6 +66,7 @@ def test_trpg_defaults_legacy_progress_and_bson(examining):
         'cur_target_link': 0, 'targets': [], 'rewards': [], 'functions': [], 'memoirs': [],
         'is_normal_page': False, 'endurance': 0, 'endurance_period': 0,
         'roles': [], 'examines_passed': [], 'examine': None, 'reward_seq': 0,
+        'pending_punish_stage_id': 0, 'pending_punish_examine_id': 0,
     }
     assert schema.build_default('trpg_maze') == {'finished_cards': []}
     assert schema.build_default('trpg_shop_boss') == {
@@ -82,6 +85,7 @@ def test_trpg_defaults_legacy_progress_and_bson(examining):
     legacy = schema.materialize_subpath('trpg', {'targets': [1], 'future': {'nonce': 9}})
     assert legacy['targets'] == [1] and legacy['examine'] is None
     assert legacy['future'] == {'nonce': 9} and legacy['reward_seq'] == 0
+    assert legacy['pending_punish_stage_id'] == legacy['pending_punish_examine_id'] == 0
     points = [{'_id': 1, 'PointTypes': [2, 3], 'future': True}]
     assert schema.materialize_subpath('player_data.PointRecordInfo', points) == points
 
@@ -343,7 +347,7 @@ def test_inventory_edits_do_not_record_spending_or_reset_receipts(monkeypatch, o
 
         async def update_one(self, query, update, **kwargs):
             writes.append(update)
-            return SimpleNamespace(modified_count=1)
+            return SimpleNamespace(matched_count=1, modified_count=1)
 
     collection = Collection()
 
@@ -367,7 +371,7 @@ def test_inventory_edits_do_not_record_spending_or_reset_receipts(monkeypatch, o
         expected = {'$pull': {'items': {'_id': {'$in': [60]}}}}
     else:
         asyncio.run(service.add_inventory_items(42, [{'item_id': 60, 'quantity': 30}]))
-        expected = {'$set': {'items.$[item_60].Count': Int64(90)}}
+        expected = {'$inc': {'items.$[item_60].Count': Int64(30)}}
     # Only item mutations may reach MongoDB; the spend ledger and once-only
     # reward receipts must remain untouched even when the balance decreases.
     assert writes == [expected]

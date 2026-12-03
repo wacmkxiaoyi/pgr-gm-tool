@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.responses import FileResponse, RedirectResponse
 
 from backend.app.apis.schemas import ApiErrorResponse
+from backend.app.launcher import LauncherDatabaseError
 
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -112,6 +113,12 @@ def init_app(app, settings):
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, error: AppError) -> JSONResponse:
         return _build_error_response(request, error.status_code, error.code, error.details)
+
+
+    @app.exception_handler(LauncherDatabaseError)
+    async def handle_launcher_database_error(request: Request, error: LauncherDatabaseError) -> JSONResponse:
+        return _build_error_response(request, 503, 'database.launcher_target_unverified',
+                                     {'reason': str(error)}, fallback_message=str(error))
 
 
     @app.exception_handler(HTTPException)

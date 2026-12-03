@@ -45,8 +45,6 @@ from backend.app.apis.schemas import (
     LoginRequest,
     LoginResponse,
     PlayerProfileResponse,
-    ResetAccountPasswordRequest,
-    ResetAccountPasswordResponse,
     SelectAccountRequest,
     SaveServerConfigRequest,
     SelectedAccountResponse,
@@ -124,6 +122,7 @@ from backend.app.services.player.player_characters import (
     get_character_trust_exp_map,
 )
 from backend.app.services.player.player_items import get_item_name_map, get_item_weapon_fashion_map
+from backend.app.services.player.player_items_service import InventoryGrantLimitError
 from backend.app.services.player.player_dorm import (
     get_dorm_template_entries_map,
     get_furniture_additional_attr_entries_map,
@@ -351,27 +350,12 @@ async def clear_database_account_selection(
     return SelectedAccountResponse(selected_uid=None)
 
 
-@router.put("/database-accounts/password", response_model=ResetAccountPasswordResponse)
+@router.put("/database-accounts/password", responses={403: {"description": "Password reset is disabled"}})
 async def reset_database_account_password(
-    request: Request,
-    payload: ResetAccountPasswordRequest,
     login_session_token: str | None = Cookie(default=None),
-) -> ResetAccountPasswordResponse:
+) -> None:
     _get_active_session(login_session_token)
-    settings = request.app.state.settings
-    snapshot = get_database_health_snapshot(settings)
-    if not is_database_snapshot_healthy(snapshot):
-        raise_http_error(409, "database.unhealthy_password_reset")
-
-    if len(payload.password) < 6:
-        raise_http_error(422, "account.password_too_short", {"field": "password", "min_length": 6})
-
-    accounts_service = request.app.state.database_accounts_service
-    updated = await accounts_service.update_account_password(payload.uid, payload.password)
-    if not updated:
-        raise_http_error(404, "account.not_found", {"uid": payload.uid})
-
-    return ResetAccountPasswordResponse(uid=payload.uid, updated=True)
+    raise_http_error(403, "account.password_reset_disabled")
 
 
 @router.delete("/database-accounts/{uid}", response_model=DeleteAccountResponse)
@@ -933,10 +917,13 @@ async def add_selected_database_items(
         if item_id not in get_item_weapon_fashion_map() and current_quantities.get(item_id, 0) + merged_items[item_id] > 99999:
             raise_http_error(422, "item.add_total_above_max", {"item_id": item_id})
 
-    result = await items_service.add_inventory_items(
-        selected_uid,
-        [{"item_id": item_id, "quantity": quantity} for item_id, quantity in merged_items.items()],
-    )
+    try:
+        result = await items_service.add_inventory_items(
+            selected_uid,
+            [{"item_id": item_id, "quantity": quantity} for item_id, quantity in merged_items.items()],
+        )
+    except InventoryGrantLimitError as error:
+        raise_http_error(422, "item.add_total_above_max", {"item_id": error.item_id})
     return AddInventoryItemsResponse(**result)
 
 

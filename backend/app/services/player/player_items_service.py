@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+from copy import deepcopy
 import math
 import time
 from typing import Literal
@@ -14,14 +15,22 @@ from backend.app.db.models import InventoryItemRecord, InventoryListResponse
 from backend.app.db.models.player_items import INVENTORY_COLLECTION_NAME, INVENTORY_ITEMS_SCHEMA_PATH, INVENTORY_ITEM_SCHEMA_PATH
 from backend.app.services.db_schema_runtime import DatabaseSchemaRuntime, CompiledCollectionSchema
 from backend.app.services.constants import DEFAULT_LIST_PAGE_SIZE
+from backend.app.services.player.inventory_creation import insert_inventory_or_read_winner
 from backend.app.services.player.player_items import get_item_name_map, get_item_weapon_fashion_map
 from backend.app.services.player.utils import normalize_search_keyword, parse_optional_int
 
 
 EXCLUDED_ITEM_ID_MIN = 1
 EXCLUDED_ITEM_ID_MAX = 18
+MAX_INVENTORY_GRANT_TOTAL = 99999
 InventorySortField = Literal["item_id", "name", "quantity"]
 InventorySortOrder = Literal["asc", "desc"]
+
+
+class InventoryGrantLimitError(ValueError):
+    def __init__(self, item_id: int) -> None:
+        self.item_id = item_id
+        super().__init__(f"Item {item_id} would exceed the inventory grant limit")
 
 
 def _is_item_id_protected(item_id: int) -> bool:
@@ -266,56 +275,71 @@ class PlayerItemsService:
                 {"items": 1},
             )
 
-            raw_items = document.get("items") if isinstance(document, dict) and isinstance(document.get("items"), list) else []
-            existing_item_by_id: dict[int, dict[str, Any]] = {}
-            for raw_item in raw_items:
-                if not isinstance(raw_item, dict):
-                    continue
-                item_id = parse_optional_int(raw_item.get("_id"))
-                if item_id is None:
-                    continue
-                existing_item_by_id[item_id] = raw_item
-
-            existing_quantity_updates: dict[int, Int64] = {}
-            new_items: list[dict[str, Any]] = []
+            quantities: dict[int, int] = {}
             for item in inventory_items:
                 item_id = int(item["item_id"])
-                quantity = int(item["quantity"])
+                quantities[item_id] = quantities.get(item_id, 0) + int(item["quantity"])
+            for item_id, quantity in quantities.items():
+                if quantity > MAX_INVENTORY_GRANT_TOTAL:
+                    raise InventoryGrantLimitError(item_id)
 
-                if item_id in existing_item_by_id:
-                    current_quantity = parse_optional_int(existing_item_by_id[item_id].get("Count")) or 0
-                    updated_quantity = Int64(current_quantity + quantity)
-                    existing_item_by_id[item_id]["Count"] = updated_quantity
-                    existing_quantity_updates[item_id] = updated_quantity
-                    updated_count += 1
-                    continue
+            # Retry only writes that MongoDB confirms did not apply. Never retry
+            # the preceding weapon-fashion grants as part of inventory recovery.
+            for _ in range(3):
+                if document is None:
+                    inventory = self._sanitize_inventory_document({"uid": Int64(uid), "items": [
+                        self.inventory_item_template(item_id, quantity) for item_id, quantity in quantities.items()
+                    ]})
+                    document = await insert_inventory_or_read_winner(collection, inventory)
+                    if document is None:
+                        created_count += len(quantities)
+                        updated_count += len(inventory_items) - len(quantities)
+                        break
 
-                inventory_item = self.inventory_item_template(item_id, quantity)
-                raw_items.append(inventory_item)
-                existing_item_by_id[item_id] = inventory_item
-                new_items.append(inventory_item)
-                created_count += 1
-
-            if isinstance(document, dict):
-                existing_updates = {
-                    f"items.$[item_{item_id}].Count": quantity
-                    for item_id, quantity in existing_quantity_updates.items()
+                raw_items = document.get("items")
+                existing_counts = {
+                    parse_optional_int(row.get("_id")): parse_optional_int(row.get("Count")) or 0
+                    for row in (raw_items if isinstance(raw_items, list) else []) if isinstance(row, dict)
                 }
-                update: dict[str, Any] = {}
-                if existing_updates:
-                    update["$set"] = existing_updates
-                if new_items:
-                    update["$push"] = {"items": {"$each": new_items}}
+                increments = {item_id: Int64(quantity) for item_id, quantity in quantities.items() if item_id in existing_counts}
+                new_ids = [item_id for item_id in quantities if item_id not in existing_counts]
+                for item_id, quantity in increments.items():
+                    if existing_counts[item_id] + quantity > MAX_INVENTORY_GRANT_TOTAL:
+                        raise InventoryGrantLimitError(item_id)
+                new_items = [self.inventory_item_template(item_id, quantities[item_id]) for item_id in new_ids]
+                query = {"_id": document["_id"]}
+                filters = None
+                if increments and new_items:
+                    # MongoDB cannot $inc array elements and $push to the same
+                    # array in one update. Match the snapshot before replacing it.
+                    query["items"] = raw_items
+                    updated_items = deepcopy(raw_items)
+                    for row in updated_items:
+                        if isinstance(row, dict) and (item_id := parse_optional_int(row.get("_id"))) in increments:
+                            row["Count"] = Int64((parse_optional_int(row.get("Count")) or 0) + increments[item_id])
+                    update = {"$set": {"items": updated_items + new_items}}
+                elif increments:
+                    query["$and"] = [
+                        {"items": {"$elemMatch": {"_id": item_id, "$or": [
+                            {"Count": {"$lte": MAX_INVENTORY_GRANT_TOTAL - quantity}},
+                            {"Count": {"$exists": False}},
+                        ]}}} for item_id, quantity in increments.items()
+                    ]
+                    update = {"$inc": {f"items.$[item_{item_id}].Count": quantity for item_id, quantity in increments.items()}}
+                    filters = [{f"item_{item_id}._id": item_id} for item_id in increments]
+                else:
+                    query["items._id"] = {"$nin": new_ids}
+                    update = {"$push": {"items": {"$each": new_items}}}
                 result = await collection.update_one(
-                    {"_id": document.get("_id")},
-                    update,
-                    array_filters=[{f"item_{item_id}._id": item_id} for item_id in existing_quantity_updates] or None,
+                    query, update, array_filters=filters,
                 )
+                if result.matched_count:
+                    created_count += len(new_ids)
+                    updated_count += len(inventory_items) - len(new_ids)
+                    break
+                document = await collection.find_one({"uid": Int64(uid)}, {"items": 1})
             else:
-                inventory_document = self._sanitize_inventory_document({"uid": Int64(uid), "items": raw_items})
-                result = await collection.insert_one(inventory_document)
-                if not result.inserted_id:
-                    raise RuntimeError("Failed to create inventory document")
+                raise RuntimeError("Inventory changed during grant; retry the inventory update")
         finally:
             with contextlib.suppress(Exception):
                 client.close()

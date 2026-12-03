@@ -69,6 +69,10 @@ ERROR_MESSAGES = {
         'zh-CN': '当前选定用户已不存在，请重新选择。',
         'en-US': 'The selected account no longer exists. Please select another one.',
     },
+    'account.password_reset_disabled': {
+        'zh-CN': 'GM 工具已禁用账号密码重置。',
+        'en-US': 'Account password reset is disabled in the GM tool.',
+    },
     'account.password_too_short': {
         'zh-CN': '新密码长度必须大于等于 6 位。',
         'en-US': 'The new password must be at least 6 characters long.',

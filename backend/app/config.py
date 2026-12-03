@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote_plus
 
-from backend.app.launcher import default_launcher_path, load_launcher_build
+from backend.app.launcher import LauncherDatabaseError, default_launcher_path, load_launcher_build
 
 def _to_bool(value: str | None, default: bool = False) -> bool:
     if value is None:
@@ -138,6 +138,7 @@ class Settings:
 
         self.ascnet_launcher_path = (self._resolve('ASCNET_LAUNCHER_PATH', default_launcher_path()) or '').strip()
         self.launcher_build = load_launcher_build(self.ascnet_launcher_path) if discover_launcher else None
+        self._launcher_mongo_port: int | None = None
 
         self.healthy_check_interval = max(1, _to_int(self._resolve("HEALTHY_CHECK_INTERVAL"), 60))
         self.admin_username = (self._resolve("ADMIN_USERNAME") or "").strip()
@@ -206,16 +207,17 @@ class Settings:
             self.server_path = str(build.server_directory)
             self.server_binary_file = 'AscNet.dll'
             self.server_controls_visible = build.server_dll.is_file() and build.dotnet.is_file()
-            self.server_config_path = build.config_path
+            self.server_config_path = build.config_editor_path
             self.server_runtime_log_path = str(build.root / 'logs' / 'server.log')
-            config = json.loads(build.config_path.read_text(encoding='utf-8-sig'))
-            build.validate_config(config)
+            config = build.connection_config()
+            if build.config_editor_path != build.config_path:
+                self._check_launcher_mongo_port(config['Database']['Port'])
+                self._launcher_mongo_port = config['Database']['Port']
             self._apply_server_runtime_config(_deep_merge(_server_config_defaults(), config))
             self.sdk_server_scheme = 'http'
             self.sdk_server_host = self.game_server_host = self.mongo_host = '127.0.0.1'
             self.sdk_server_port = build.sdk_port
             self.game_server_port = build.game_port
-            self.mongo_port = build.mongo_port
             return
         self.server_controls_visible = _path_is_executable(Path(self.server_path) / self.server_binary_file)
         self.server_config_path = Path(self.server_path) / "Configs" / "config.json"
@@ -229,12 +231,24 @@ class Settings:
         parsed = json.loads(text)
         if self.launcher_build is not None:
             self.launcher_build.validate_config(parsed)
+            if self._launcher_mongo_port is not None:
+                self.build_mongo_uri()
         self.server_config_path.parent.mkdir(parents=True, exist_ok=True)
         self.server_config_path.write_text(text, encoding='utf-8')
-        if self.launcher_build is not None:
-            (self.launcher_build.root / 'config.json').write_text(text, encoding='utf-8')
+        if self.launcher_build is not None and self.server_config_path != self.launcher_build.persistent_config_path:
+            self.launcher_build.persistent_config_path.write_text(text, encoding='utf-8')
+
+    def _check_launcher_mongo_port(self, port: int) -> None:
+        if self._launcher_mongo_port is not None and port != self._launcher_mongo_port:
+            raise LauncherDatabaseError('AscNet is using a different database. Restart GM to reconnect.')
 
     def build_mongo_uri(self) -> str:
+        if self._launcher_mongo_port is not None and self.launcher_build is not None:
+            try:
+                current = self.launcher_build.connection_config()['Database']['Port']
+            except (OSError, ValueError) as error:
+                raise LauncherDatabaseError('AscNet configuration changed or cannot be read. Check it and restart GM.') from error
+            self._check_launcher_mongo_port(current)
         if self.mongo_uri:
             return self.mongo_uri
 
