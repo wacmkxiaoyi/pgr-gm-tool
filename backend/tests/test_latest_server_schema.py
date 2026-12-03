@@ -617,7 +617,8 @@ def test_profile_and_rainbow_edits_only_update_requested_fields(monkeypatch, epo
     runtime = DatabaseSchemaRuntime()
     writes = []
     players = {'_id': 'player', 'player_data': {
-                   'Name': 'original', 'PointRecordInfo': [{'_id': 1, 'PointTypes': [2, 3]}]},
+                   'Name': 'original', 'Gender': 1, 'ChangeGenderTime': 12345,
+                   'PointRecordInfo': [{'_id': 1, 'PointTypes': [2, 3]}]},
                  **_everyday_sample(), **_small_rewards_sample(), **_reset_cycle_sample(epoch), **_version49_sample(),
                **_trpg_sample(examining=bool(epoch)),
                'transfinite': _transfinite_sample(paid=bool(epoch)), 'simulated_battlefield': _arena_sample(),
@@ -655,10 +656,11 @@ def test_profile_and_rainbow_edits_only_update_requested_fields(monkeypatch, epo
     monkeypatch.setattr(player_profile_service, 'create_mongo_client', lambda _: Client())
     service = PlayerProfileService(SimpleNamespace(mongo_db='test'), SimpleNamespace(), runtime)
     monkeypatch.setattr(service, 'get_player_profile', AsyncMock(return_value=None))
-    asyncio.run(service.update_player_profile(42, UpdatePlayerProfilePayload(name='updated', rainbow_card=120)))
-    assert writes == [('players', {'$set': {'player_data.Name': 'updated'}}),
+    asyncio.run(service.update_player_profile(42, UpdatePlayerProfilePayload(name='updated', gender=3, rainbow_card=120)))
+    assert writes == [('players', {'$set': {'player_data.Name': 'updated', 'player_data.Gender': 3}}),
                       ('inventory', {'$set': {'items.$.Count': Int64(120)}})]
     original_players['player_data']['Name'] = 'updated'
+    original_players['player_data']['Gender'] = 3
     original_inventory['items'][0]['Count'] = Int64(120)
     assert players == original_players
     assert inventory == original_inventory

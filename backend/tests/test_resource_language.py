@@ -7,7 +7,7 @@ import pytest
 
 from backend.app.utils import resource_language as resources
 from backend.app.utils.tsv_reader import TSVReader
-from backend.app.services.player.player_items import get_item_name_map
+from backend.app.services.player.player_items import get_item_entries_map, get_item_name_map
 from backend.scripts.tsv_fetcher import get_download_mapping
 from backend.app.config import Settings
 from backend.app.services import init_app
@@ -55,6 +55,7 @@ def test_reader_selects_language_and_explicit_resource_path(tmp_path, monkeypatc
         directory.mkdir(parents=True)
         (directory / "Item.tsv").write_text(f"Id\tName\n1\t{name}\n", encoding="utf-8")
     get_item_name_map.cache_clear()
+    get_item_entries_map.cache_clear()
     try:
         en = get_item_name_map()
         token = resources.resource_language.set("CN")
@@ -69,6 +70,7 @@ def test_reader_selects_language_and_explicit_resource_path(tmp_path, monkeypatc
         assert get_item_name_map() is not en
     finally:
         get_item_name_map.cache_clear()
+        get_item_entries_map.cache_clear()
 
 
 def test_middleware_isolates_concurrent_requests_and_sync_workers():
@@ -109,6 +111,12 @@ def test_app_info_switches_real_tables_without_polluting_default_cache():
     default = client.get("/api/app-info")
     assert en.status_code == cn.status_code == default.status_code == 200
     assert en.json()["item_name_map"] != cn.json()["item_name_map"]
+    for response, max_count in ((en, 21), (cn, 3), (default, 21)):
+        data = response.json()
+        assert data["item_entries_map"]["22"] == {"name": data["item_name_map"]["22"], "max_count": max_count}
+        assert data["item_entries_map"]["19"]["max_count"] == 999_999_999
+        assert data["item_entries_map"]["61002"]["max_count"] == 999
+        assert data["max_character_use_fix_memory_resonance"] is True
     assert en.json()["character_log_name_map"] != cn.json()["character_log_name_map"]
     for field in (
         "furniture_entries_map",

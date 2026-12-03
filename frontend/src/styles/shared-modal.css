@@ -83,6 +83,12 @@
   gap: 14px;
 }
 
+#item-delete-modal.is-character-max .shared-modal-card {
+  width: min(100%, 600px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+}
+
 .shared-modal-icon {
   flex: none;
   display: inline-flex;

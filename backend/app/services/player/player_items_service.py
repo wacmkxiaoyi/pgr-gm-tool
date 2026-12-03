@@ -16,21 +16,21 @@ from backend.app.db.models.player_items import INVENTORY_COLLECTION_NAME, INVENT
 from backend.app.services.db_schema_runtime import DatabaseSchemaRuntime, CompiledCollectionSchema
 from backend.app.services.constants import DEFAULT_LIST_PAGE_SIZE
 from backend.app.services.player.inventory_creation import insert_inventory_or_read_winner
-from backend.app.services.player.player_items import get_item_name_map, get_item_weapon_fashion_map
+from backend.app.services.player.player_items import get_item_max_count, get_item_name_map, get_item_weapon_fashion_map
 from backend.app.services.player.utils import normalize_search_keyword, parse_optional_int
 
 
 EXCLUDED_ITEM_ID_MIN = 1
 EXCLUDED_ITEM_ID_MAX = 18
-MAX_INVENTORY_GRANT_TOTAL = 99999
 InventorySortField = Literal["item_id", "name", "quantity"]
 InventorySortOrder = Literal["asc", "desc"]
 
 
 class InventoryGrantLimitError(ValueError):
-    def __init__(self, item_id: int) -> None:
+    def __init__(self, item_id: int, max_count: int) -> None:
         self.item_id = item_id
-        super().__init__(f"Item {item_id} would exceed the inventory grant limit")
+        self.max_count = max_count
+        super().__init__(f"Item {item_id} would exceed its inventory limit of {max_count}")
 
 
 def _is_item_id_protected(item_id: int) -> bool:
@@ -222,6 +222,9 @@ class PlayerItemsService:
     async def update_inventory_item_quantity(self, uid: int, item_id: int, quantity: int) -> bool:
         if _is_item_id_protected(item_id):
             return False
+        max_count = get_item_max_count(item_id)
+        if quantity > max_count:
+            raise InventoryGrantLimitError(item_id, max_count)
 
         client = create_mongo_client(self._settings)
         try:
@@ -240,6 +243,14 @@ class PlayerItemsService:
         fashion_map = get_item_weapon_fashion_map()
         tickets = [item for item in items if item["item_id"] in fashion_map]
         inventory_items = [item for item in items if item["item_id"] not in fashion_map]
+        quantities: dict[int, int] = {}
+        for item in inventory_items:
+            item_id = int(item["item_id"])
+            quantities[item_id] = quantities.get(item_id, 0) + int(item["quantity"])
+        max_counts = {item_id: get_item_max_count(item_id) for item_id in quantities}
+        for item_id, quantity in quantities.items():
+            if quantity > max_counts[item_id]:
+                raise InventoryGrantLimitError(item_id, max_counts[item_id])
         created_count = 0
         updated_count = 0
         client = create_mongo_client(self._settings)
@@ -275,14 +286,6 @@ class PlayerItemsService:
                 {"items": 1},
             )
 
-            quantities: dict[int, int] = {}
-            for item in inventory_items:
-                item_id = int(item["item_id"])
-                quantities[item_id] = quantities.get(item_id, 0) + int(item["quantity"])
-            for item_id, quantity in quantities.items():
-                if quantity > MAX_INVENTORY_GRANT_TOTAL:
-                    raise InventoryGrantLimitError(item_id)
-
             # Retry only writes that MongoDB confirms did not apply. Never retry
             # the preceding weapon-fashion grants as part of inventory recovery.
             for _ in range(3):
@@ -297,15 +300,15 @@ class PlayerItemsService:
                         break
 
                 raw_items = document.get("items")
-                existing_counts = {
-                    parse_optional_int(row.get("_id")): parse_optional_int(row.get("Count")) or 0
-                    for row in (raw_items if isinstance(raw_items, list) else []) if isinstance(row, dict)
-                }
-                increments = {item_id: Int64(quantity) for item_id, quantity in quantities.items() if item_id in existing_counts}
-                new_ids = [item_id for item_id in quantities if item_id not in existing_counts]
-                for item_id, quantity in increments.items():
-                    if existing_counts[item_id] + quantity > MAX_INVENTORY_GRANT_TOTAL:
-                        raise InventoryGrantLimitError(item_id)
+                existing_ids = set()
+                for row in raw_items if isinstance(raw_items, list) else []:
+                    if not isinstance(row, dict) or (item_id := parse_optional_int(row.get("_id"))) not in quantities:
+                        continue
+                    existing_ids.add(item_id)
+                    if (parse_optional_int(row.get("Count")) or 0) + quantities[item_id] > max_counts[item_id]:
+                        raise InventoryGrantLimitError(item_id, max_counts[item_id])
+                increments = {item_id: Int64(quantity) for item_id, quantity in quantities.items() if item_id in existing_ids}
+                new_ids = [item_id for item_id in quantities if item_id not in existing_ids]
                 new_items = [self.inventory_item_template(item_id, quantities[item_id]) for item_id in new_ids]
                 query = {"_id": document["_id"]}
                 filters = None
@@ -320,10 +323,9 @@ class PlayerItemsService:
                     update = {"$set": {"items": updated_items + new_items}}
                 elif increments:
                     query["$and"] = [
-                        {"items": {"$elemMatch": {"_id": item_id, "$or": [
-                            {"Count": {"$lte": MAX_INVENTORY_GRANT_TOTAL - quantity}},
-                            {"Count": {"$exists": False}},
-                        ]}}} for item_id, quantity in increments.items()
+                        {"items": {"$elemMatch": {"_id": item_id}, "$not": {"$elemMatch": {
+                            "_id": item_id, "Count": {"$gt": max_counts[item_id] - quantity},
+                        }}}} for item_id, quantity in increments.items()
                     ]
                     update = {"$inc": {f"items.$[item_{item_id}].Count": quantity for item_id, quantity in increments.items()}}
                     filters = [{f"item_{item_id}._id": item_id} for item_id in increments]

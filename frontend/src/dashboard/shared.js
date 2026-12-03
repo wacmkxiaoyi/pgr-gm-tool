@@ -538,6 +538,8 @@ export const state = {
   playerBackgroundUrlMap: {},
   playerBackgroundNameMap: {},
   itemNameMap: {},
+  itemEntriesMap: {},
+  fixedMemoryResonance: null,
   furnitureEntriesMap: {},
   furnitureTypeEntiresMap: {},
   furnitureSuitNameMap: {},
@@ -887,11 +889,15 @@ Object.assign(app, {
     }
 
     if (gender === 1) {
-      return t('dashboard.playerGenderFemale', {}, state.locale);
+      return t('dashboard.playerGenderMale', {}, state.locale);
     }
 
     if (gender === 2) {
-      return t('dashboard.playerGenderMale', {}, state.locale);
+      return t('dashboard.playerGenderFemale', {}, state.locale);
+    }
+
+    if (gender === 3) {
+      return t('dashboard.playerGenderSecret', {}, state.locale);
     }
 
     return t('common.notAvailable', {}, state.locale);

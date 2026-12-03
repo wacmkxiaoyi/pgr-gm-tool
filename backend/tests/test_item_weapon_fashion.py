@@ -167,3 +167,45 @@ def test_ticket_api_ignores_legacy_bag_quantity_but_normal_items_keep_limit(monk
             assert error.value.status_code == expected_status
             assert error.value.code == "item.add_total_above_max"
     assert calls == ([(42, [{"item_id": 900, "quantity": 1}])] if ticket else [])
+
+
+@pytest.mark.parametrize("locale,cap", [("en-US", 21), ("zh-CN", 3)])
+def test_item_endpoints_use_selected_table_limit(monkeypatch, locale, cap):
+    from backend.app.config import Settings
+    from backend.app.services import init_app
+
+    async def selected_uid(*args):
+        return 42
+
+    class Service:
+        async def get_inventory_quantities(self, uid):
+            return {22: cap - 1}
+
+        async def add_inventory_items(self, uid, items):
+            assert items == [{"item_id": 22, "quantity": 1}]
+            return {"added_count": 1, "created_count": 0, "updated_count": 1}
+
+        async def update_inventory_item_quantity(self, uid, item_id, quantity):
+            assert (uid, item_id, quantity) == (42, 22, cap)
+            return True
+
+    monkeypatch.setattr(apis, "_get_active_session", lambda _: object())
+    monkeypatch.setattr(apis, "_get_selected_uid_or_error", selected_uid)
+    monkeypatch.setattr(apis, "get_database_health_snapshot", lambda _: object())
+    monkeypatch.setattr(apis, "is_database_snapshot_healthy", lambda _: True)
+    app = FastAPI()
+    init_app(app, Settings({"ENABLE_SERVER_MANAGEMENT": "false"}))
+    app.state.player_items_service = Service()
+    client = TestClient(app, headers={"Accept-Language": locale})
+    path = "/api/database-items/selected"
+    item = {"item_id": 22, "quantity": 1}
+    assert client.put(f"{path}/22", json={"quantity": cap}).status_code == 200
+    assert client.post(path, json={"items": [item]}).status_code == 200
+    for response, code in (
+        (client.put(f"{path}/22", json={"quantity": cap + 1}), "item.quantity_above_max"),
+        (client.post(path, json={"items": [item, item]}), "item.add_total_above_max"),
+        (client.post(path, json={"items": [item, {**item, "quantity": cap}]}), "item.add_quantity_above_max"),
+    ):
+        assert response.status_code == 422
+        assert response.json()["code"] == code
+        assert response.json()["details"]["max_count"] == cap

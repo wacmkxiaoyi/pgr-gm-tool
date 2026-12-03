@@ -10,16 +10,29 @@ const {
 } = dom;
 const borderPactOption = document.querySelector('#character-max-border-pact-option');
 const borderPactCheckbox = document.querySelector('#character-max-border-pact');
+const resonanceStrategy = document.querySelector('#character-max-resonance-strategy');
 
 const showBorderPactOption = () => {
   if (borderPactOption instanceof HTMLElement) borderPactOption.hidden = false;
   if (borderPactCheckbox instanceof HTMLInputElement) borderPactCheckbox.checked = true;
+  itemDeleteModal.classList.add('is-character-max');
+  itemDeleteModal.querySelector('[role="dialog"]')?.setAttribute(
+    'aria-describedby', 'item-delete-message character-max-resonance-strategy character-max-resonance-warning',
+  );
+  if (resonanceStrategy instanceof HTMLElement) {
+    resonanceStrategy.hidden = state.fixedMemoryResonance == null;
+    resonanceStrategy.textContent = state.fixedMemoryResonance == null ? '' : app.translate(
+      state.fixedMemoryResonance ? 'runtime.characterMaxFixedResonance' : 'runtime.characterMaxRecommendedResonance',
+    );
+  }
 };
 
 const considerBorderPact = () => !(borderPactCheckbox instanceof HTMLInputElement) || borderPactCheckbox.checked;
 
 app.closeItemDeleteModal = () => {
   if (borderPactOption instanceof HTMLElement) borderPactOption.hidden = true;
+  itemDeleteModal?.classList.remove('is-character-max');
+  itemDeleteModal?.querySelector('[role="dialog"]')?.setAttribute('aria-describedby', 'item-delete-message');
   state.pendingDeleteItem = null;
   state.pendingDeleteStage = null;
   state.pendingDeleteWeapon = null;
@@ -377,7 +390,6 @@ app.openClearMemoriesModal = (keyword, trigger) => {
 };
 
 app.openCharacterMaxAllModal = (character, trigger) => {
-  showBorderPactOption();
   if (
     !(itemDeleteModal instanceof HTMLElement) ||
     !(itemDeleteMessage instanceof HTMLElement) ||
@@ -386,6 +398,7 @@ app.openCharacterMaxAllModal = (character, trigger) => {
     return;
   }
 
+  showBorderPactOption();
   state.pendingDeleteItem = null;
   state.pendingDeleteStage = null;
   state.pendingDeleteWeapon = null;
@@ -416,7 +429,6 @@ app.openCharacterMaxAllModal = (character, trigger) => {
 };
 
 app.openCharacterManagementMaxAllModal = (trigger) => {
-  showBorderPactOption();
   if (
     !(itemDeleteModal instanceof HTMLElement) ||
     !(itemDeleteMessage instanceof HTMLElement) ||
@@ -425,6 +437,7 @@ app.openCharacterManagementMaxAllModal = (trigger) => {
     return;
   }
 
+  showBorderPactOption();
   state.pendingDeleteItem = null;
   state.pendingDeleteStage = null;
   state.pendingDeleteWeapon = null;

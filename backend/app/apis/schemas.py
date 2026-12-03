@@ -93,6 +93,11 @@ class UnlockScoreTitlesResponse(BaseModel):
     unlocked_ids: list[int] = Field(default_factory=list)
 
 
+class ItemEntryResponse(BaseModel):
+    name: str
+    max_count: int
+
+
 class AppInfoResponse(BaseModel):
     name: str
     authentication_enabled: bool = False
@@ -111,6 +116,8 @@ class AppInfoResponse(BaseModel):
     player_background_url_map: dict[int, str]
     player_background_name_map: dict[int, str]
     item_name_map: dict[int, str]
+    item_entries_map: dict[int, ItemEntryResponse] = Field(default_factory=dict)
+    max_character_use_fix_memory_resonance: bool = True
     furniture_entries_map: dict[int, dict[str, int | str]] = Field(default_factory=dict)
     dorm_template_entries_map: dict[int, dict[str, str | list[int]]] = Field(default_factory=dict)
     furniture_type_entires_map: dict[int, dict[str, int | str]] = Field(default_factory=dict)

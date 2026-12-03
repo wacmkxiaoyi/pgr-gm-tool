@@ -121,7 +121,7 @@ from backend.app.services.player.player_characters import (
     get_character_skill_pool_entries_map,
     get_character_trust_exp_map,
 )
-from backend.app.services.player.player_items import get_item_name_map, get_item_weapon_fashion_map
+from backend.app.services.player.player_items import get_item_entries_map, get_item_max_count, get_item_name_map, get_item_weapon_fashion_map
 from backend.app.services.player.player_items_service import InventoryGrantLimitError
 from backend.app.services.player.player_dorm import (
     get_dorm_template_entries_map,
@@ -203,6 +203,8 @@ async def app_info(request: Request) -> AppInfoResponse:
         "player_background_url_map": get_player_background_url_map(),
         "player_background_name_map": get_player_background_name_map(),
         "item_name_map": get_item_name_map(),
+        "item_entries_map": get_item_entries_map(),
+        "max_character_use_fix_memory_resonance": settings.max_character_use_fix_memory_resonance,
         "furniture_entries_map": get_furniture_entries_map(),
         "dorm_template_entries_map": get_dorm_template_entries_map(),
         "furniture_type_entires_map": get_furniture_type_entires_map(),
@@ -513,7 +515,7 @@ async def update_selected_database_player_profile(
         except (TypeError, ValueError):
             raise_http_error(422, "player.gender_invalid", {"field": field_name})
 
-        if normalized_gender not in {1, 2}:
+        if normalized_gender not in {1, 2, 3}:
             raise_http_error(422, "player.gender_invalid", {"field": field_name})
 
         update_payload = UpdatePlayerProfilePayload(gender=normalized_gender)
@@ -891,8 +893,8 @@ async def add_selected_database_items(
         raise_http_error(422, "item.add_empty")
 
     item_name_map = get_item_name_map()
+    fashion_map = get_item_weapon_fashion_map()
     merged_items: dict[int, int] = {}
-    current_quantities = await items_service.get_inventory_quantities(selected_uid)
 
     for item in requested_items:
         item_id = int(item.item_id)
@@ -907,15 +909,18 @@ async def add_selected_database_items(
         if quantity < 1:
             raise_http_error(422, "item.add_quantity_below_min", {"item_id": item_id})
 
-        if quantity > 99999:
-            raise_http_error(422, "item.add_quantity_above_max", {"item_id": item_id})
-
         merged_items[item_id] = merged_items.get(item_id, 0) + quantity
-        if merged_items[item_id] > 99999:
-            raise_http_error(422, "item.add_quantity_above_max", {"item_id": item_id})
 
-        if item_id not in get_item_weapon_fashion_map() and current_quantities.get(item_id, 0) + merged_items[item_id] > 99999:
-            raise_http_error(422, "item.add_total_above_max", {"item_id": item_id})
+    ordinary_items = {item_id: quantity for item_id, quantity in merged_items.items() if item_id not in fashion_map}
+    if ordinary_items:
+        current_quantities = await items_service.get_inventory_quantities(selected_uid)
+        for item_id, quantity in ordinary_items.items():
+            max_count = get_item_max_count(item_id)
+            details = {"item_id": item_id, "max_count": max_count}
+            if quantity > max_count:
+                raise_http_error(422, "item.add_quantity_above_max", details)
+            if current_quantities.get(item_id, 0) + quantity > max_count:
+                raise_http_error(422, "item.add_total_above_max", details)
 
     try:
         result = await items_service.add_inventory_items(
@@ -923,7 +928,7 @@ async def add_selected_database_items(
             [{"item_id": item_id, "quantity": quantity} for item_id, quantity in merged_items.items()],
         )
     except InventoryGrantLimitError as error:
-        raise_http_error(422, "item.add_total_above_max", {"item_id": error.item_id})
+        raise_http_error(422, "item.add_total_above_max", {"item_id": error.item_id, "max_count": error.max_count})
     return AddInventoryItemsResponse(**result)
 
 
@@ -2292,8 +2297,9 @@ async def update_selected_database_item(
     if quantity < 1:
         raise_http_error(422, "item.quantity_below_min")
 
-    if quantity > 99999:
-        raise_http_error(422, "item.quantity_above_max")
+    max_count = get_item_max_count(item_id)
+    if quantity > max_count:
+        raise_http_error(422, "item.quantity_above_max", {"item_id": item_id, "max_count": max_count})
 
     selected_uid = await _get_selected_uid_or_error(request, active_session)
     items_service = request.app.state.player_items_service

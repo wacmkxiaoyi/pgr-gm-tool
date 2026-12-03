@@ -13,10 +13,11 @@ const {
 const ITEM_ADD_VISIBLE_LIMIT = 200;
 
 app.getAddableItemCatalog = () => {
-  return Object.entries(state.itemNameMap ?? {})
-    .map(([itemId, itemName]) => ({
+  return Object.entries(state.itemEntriesMap ?? {})
+    .map(([itemId, entry]) => ({
       itemId: Number.parseInt(itemId, 10),
-      itemName: String(itemName ?? '').trim(),
+      itemName: entry.name,
+      maxCount: entry.max_count,
     }))
     .filter((item) => Number.isFinite(item.itemId) && item.itemId > 18 && item.itemName);
 };
@@ -91,11 +92,11 @@ app.renderItemAddModalRows = () => {
   itemAddTableBody.innerHTML = items
     .map((item) => {
       const draftQuantity = state.itemAddDraftQuantities?.[item.itemId] ?? '';
-      const validationMessage = draftQuantity ? app.validateItemQuantity(draftQuantity) : '';
+      const validationMessage = draftQuantity ? app.validateItemQuantity(draftQuantity, item.itemId) : '';
       return `
       <tr>
         <td>${item.itemId}</td>
-        <td>${item.itemName}</td>
+        <td>${app.escapeHtml(item.itemName)}</td>
         <td>
           <input
             class="item-add-quantity-input${validationMessage ? ' is-invalid' : ''}"
@@ -103,7 +104,9 @@ app.renderItemAddModalRows = () => {
             inputmode="numeric"
             data-item-add-quantity-input="true"
             data-item-id="${item.itemId}"
-            value="${draftQuantity}"
+            value="${app.escapeHtml(draftQuantity)}"
+            placeholder="1–${item.maxCount}"
+            title="${app.escapeHtml(app.translate('runtime.itemQuantityMax', { item_id: item.itemId, max_count: item.maxCount }))}"
           >
         </td>
       </tr>
@@ -163,7 +166,7 @@ app.collectItemAddPayload = () => {
       continue;
     }
 
-    const validationMessage = app.validateItemQuantity(normalizedQuantity);
+    const validationMessage = app.validateItemQuantity(normalizedQuantity, itemIdRaw);
     if (validationMessage) {
       return { error: validationMessage, items: [] };
     }
@@ -267,7 +270,7 @@ export const initDatabaseItemAddModalFeature = () => {
       }
 
       state.itemAddDraftQuantities[itemId] = target.value;
-      const validationMessage = target.value.trim() ? app.validateItemQuantity(target.value) : '';
+      const validationMessage = target.value.trim() ? app.validateItemQuantity(target.value, itemId) : '';
       target.classList.toggle('is-invalid', Boolean(validationMessage));
     });
   }

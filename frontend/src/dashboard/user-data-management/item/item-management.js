@@ -2,7 +2,6 @@ import { app } from '../../shared.js';
 
 const { dom, state } = app;
 const ITEM_QUANTITY_MIN = 1;
-const ITEM_QUANTITY_MAX = 99999;
 const {
   databaseItemManagementSubnavButton,
   databaseItemManagementState,
@@ -224,7 +223,9 @@ app.stopItemQuantityEdit = (itemId) => {
   state.itemManagementEditState = null;
 };
 
-app.validateItemQuantity = (value) => {
+app.getItemMaxCount = (itemId) => state.itemEntriesMap?.[itemId]?.max_count ?? 999;
+
+app.validateItemQuantity = (value, itemId) => {
   const normalizedValue = String(value ?? '').trim();
   if (!/^\d+$/.test(normalizedValue)) {
     return app.translate('runtime.itemQuantityInvalid');
@@ -239,8 +240,9 @@ app.validateItemQuantity = (value) => {
     return app.translate('runtime.itemQuantityMin');
   }
 
-  if (quantity > ITEM_QUANTITY_MAX) {
-    return app.translate('runtime.itemQuantityMax');
+  const maxCount = app.getItemMaxCount(itemId);
+  if (quantity > maxCount) {
+    return app.translate('runtime.itemQuantityMax', { item_id: itemId, max_count: maxCount });
   }
 
   return '';
@@ -284,6 +286,7 @@ app.beginItemQuantityEdit = (quantityElement) => {
   input.className = 'database-item-inline-input';
   input.value = String(rawQuantity);
   input.inputMode = 'numeric';
+  input.title = app.translate('runtime.itemQuantityMax', { item_id: itemId, max_count: app.getItemMaxCount(itemId) });
   input.setAttribute('aria-label', app.translate('dashboard.itemManagementQuantity'));
   quantityElement.appendChild(input);
   input.focus();
@@ -321,7 +324,7 @@ app.submitItemQuantityEdit = async (itemId, currentQuantity, nextValue) => {
   }
 
   const normalizedValue = String(nextValue ?? '').trim();
-  const validationMessage = app.validateItemQuantity(normalizedValue);
+  const validationMessage = app.validateItemQuantity(normalizedValue, itemId);
   if (validationMessage) {
     app.openNoticeModal(validationMessage);
     return;

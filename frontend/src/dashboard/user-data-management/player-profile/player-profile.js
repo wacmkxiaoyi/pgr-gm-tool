@@ -183,12 +183,13 @@ const PLAYER_PROFILE_EDITABLE_FIELDS = {
     element: () => playerCardGender,
     editorType: 'select',
     options: [
-      { value: 1, labelKey: 'dashboard.playerGenderFemale' },
-      { value: 2, labelKey: 'dashboard.playerGenderMale' },
+      { value: 1, labelKey: 'dashboard.playerGenderMale' },
+      { value: 2, labelKey: 'dashboard.playerGenderFemale' },
+      { value: 3, labelKey: 'dashboard.playerGenderSecret' },
     ],
     normalize: (value) => String(value).trim(),
     validate: (value) =>
-      value === '1' || value === '2' ? '' : app.translate('runtime.playerGenderInvalid'),
+      ['1', '2', '3'].includes(value) ? '' : app.translate('runtime.playerGenderInvalid'),
   },
   likes: {
     displayValue: (profile) => app.formatPlayerFieldValue(profile?.likes),

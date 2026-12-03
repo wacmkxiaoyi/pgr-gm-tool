@@ -390,10 +390,12 @@ app.loadAppInfo = async () => {
       payload?.player_background_name_map && typeof payload.player_background_name_map === 'object'
         ? payload.player_background_name_map
         : {};
+    state.fixedMemoryResonance = payload?.max_character_use_fix_memory_resonance ?? null;
     state.itemNameMap =
       payload?.item_name_map && typeof payload.item_name_map === 'object'
         ? payload.item_name_map
         : {};
+    state.itemEntriesMap = payload?.item_entries_map ?? {};
     state.furnitureEntriesMap =
       payload?.furniture_entries_map && typeof payload.furniture_entries_map === 'object'
         ? payload.furniture_entries_map
@@ -528,6 +530,8 @@ app.loadAppInfo = async () => {
     state.playerHonorLevelMax = 0;
     state.playerHonorLevelMaxExpMap = {};
     state.itemNameMap = {};
+    state.itemEntriesMap = {};
+    state.fixedMemoryResonance = null;
     state.furnitureEntriesMap = {};
     state.furnitureTypeEntiresMap = {};
     state.furnitureSuitNameMap = {};

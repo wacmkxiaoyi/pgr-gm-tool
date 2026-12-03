@@ -11,6 +11,11 @@ A FastAPI-based administration tool for PGR private servers (e.g., `AscNet`) and
 >
 >Otherwise you can join to [our discord channel](https://discord.gg/fbsRYc7bBA) for futher help.
 
+> [!WARNING]
+> By default, MAX ALL uses the fixed memory resonance labeled **ATK +2.5%**. In-game, this setup grants **ATK +2.5%, DEF +1%, and HP +5%** together. MAX ALL uses this strongest stat-only setup because it does not raise skill levels.
+>
+> **Before switching to custom memory resonances, lower the affected base skill levels in the GM tool.** Keep the effective level (base + memory resonance + weapon Harmony + Border Pact) at **35 or below**, and respect any lower limit for the skill. If the client has no effect data for that level, battles can get stuck loading. The same limit applies if you disable fixed resonance and use recommended resonances instead.
+
 ## Quick start for [AscNet Launcher](https://github.com/reiserFSs/InfiniteLoop/releases) Users
 
 1. Install [Python](https://www.python.org/downloads/) (> 3.12), and clone the GM tool repo:
@@ -24,7 +29,7 @@ A FastAPI-based administration tool for PGR private servers (e.g., `AscNet`) and
     - For CN client, use language: `Chinese`
     - For other client (GLO, JP, TW, etc.), use `English` (default)
     > **Do not** mix-use language, some models has been hidden/deleted in CN, **game crashes** may encounter as mixed use.
-5. Make some modification
+5. Make your edits. In **Item Management → Add Item**, search by name and enter a quantity. Limits come from the EN or CN `Item.tsv` selected by the dashboard language.
 6. Login now and enjoy
 
 ## Detailed User Guide
@@ -138,6 +143,10 @@ Raising liberation to Super (level 5), including max actions, initializes an emp
 Hypertuned Memory battle effects depend on occupied Awareness guard chapters and the deployed character's own memory `AwakeSlotList` at each chapter's Site. Max actions provide the configured hypertune slots but preserve Awareness occupancy and teams; they do not occupy chapters. `CharacterSkillPlus`, `MagicIds`, `FightEventsWithLevel` and `AwarenessSetPositions` are derived by the server, not saved as extra GM fields.
 
 Adding a weapon-coating ticket through item management permanently unlocks its mapped weapon fashion instead of adding a bag item. Existing timed unlocks become permanent, equipped characters are preserved, and repeated grants do not duplicate the unlock. The response counts newly unlocked fashions as created and timed-to-permanent changes as updated; an already permanent unlock adds neither count. Existing bag tickets are left for the server's migration/use logic.
+
+Item Management checks each normal item's `MaxCount` from the EN or CN `Item.tsv` selected by the dashboard language. Editing a quantity sets the total; adding items checks the existing quantity plus all copies in the request. Blank limits default to 999 for ordinary items and 999,999,999 for money items, matching InfiniteLoop's fallback rules.
+
+Editing gender in GM corrects the profile value and preserves `ChangeGenderTime`; it does not complete the game's gender setup on the player's behalf.
 
 The server records the player's last client region in `client_region` (`null` for shared EN tables, or `cn`, `tw`, `kr`, `jp`). GM edits preserve it. The GM language selector controls its own CN/EN resource display; it does not change the player's client region or the server's regional task, mail, monthly-pass and recharge catalogs.
 
@@ -347,3 +356,7 @@ For feature-gate validation, launch once with `--ENABLE_SERVER_MANAGEMENT false`
 - Database mutation features require both a healthy database connection and a selected account.
 - Server configuration editing is available only while the managed server is stopped.
 - Do not expose this tool directly to untrusted networks without additional authentication, network restrictions, and transport security.
+
+## License
+
+The project's source code is available under the [PolyForm Noncommercial License 1.0.0](LICENSE), which permits noncommercial use, modification, porting, and redistribution under its terms. Keep the copyright notice in [NOTICE](NOTICE) when redistributing. Game data from PGR_Data, game assets, and other third-party content are not covered by this license.

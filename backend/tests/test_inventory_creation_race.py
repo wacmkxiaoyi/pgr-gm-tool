@@ -54,11 +54,26 @@ def test_grant_retries_against_insert_winner_and_preserves_concurrent_count(serv
 
 def test_grant_respects_limit_on_insert_winner(services):
     collection, items, _ = services
-    collection.find_one.side_effect = [None, {'_id': 'bag', 'items': [{'_id': 60, 'Count': 99998}]}]
+    collection.find_one.side_effect = [None, {'_id': 'bag', 'items': [{'_id': 60, 'Count': 999998}]}]
     collection.insert_one.side_effect = DuplicateKeyError('uid already exists')
-    with pytest.raises(player_items_service.InventoryGrantLimitError):
+    with pytest.raises(player_items_service.InventoryGrantLimitError) as error:
         asyncio.run(items.add_inventory_items(42, [{'item_id': 60, 'quantity': 2}]))
+    assert error.value.max_count == 999999
     collection.update_one.assert_not_awaited()
+
+
+def test_grant_rechecks_limit_after_concurrent_increment(services):
+    collection, items, _ = services
+    collection.find_one.side_effect = [
+        {'_id': 'bag', 'items': [{'_id': 60, 'Count': 999998}]},
+        {'_id': 'bag', 'items': [{'_id': 60, 'Count': 999999}]},
+    ]
+    collection.update_one.return_value = SimpleNamespace(matched_count=0)
+    with pytest.raises(player_items_service.InventoryGrantLimitError):
+        asyncio.run(items.add_inventory_items(42, [{'item_id': 60, 'quantity': 1}]))
+    collection.update_one.assert_awaited_once()
+    query, _ = collection.update_one.await_args.args
+    assert query['$and'][0]['items']['$not']['$elemMatch'] == {'_id': 60, 'Count': {'$gt': 999998}}
 
 
 @pytest.mark.parametrize('has_item', [False, True])

@@ -94,8 +94,8 @@ ERROR_MESSAGES = {
         'en-US': 'Nickname may contain only Chinese or English characters, numbers, spaces, underscores, and hyphens.',
     },
     'player.gender_invalid': {
-        'zh-CN': '性别仅允许为男或女。',
-        'en-US': 'Gender must be either male or female.',
+        'zh-CN': '性别仅允许为男、女或保密。',
+        'en-US': 'Gender must be Male, Female, or Private.',
     },
     'player.integer_invalid': {
         'zh-CN': '请输入有效的整数。',
@@ -234,8 +234,8 @@ ERROR_MESSAGES = {
         'en-US': 'Item quantity cannot be less than 1.',
     },
     'item.quantity_above_max': {
-        'zh-CN': '物品数量不能大于 99999。',
-        'en-US': 'Item quantity cannot exceed 99999.',
+        'zh-CN': '物品数量不能超过该物品的上限。',
+        'en-US': 'The quantity cannot exceed this item’s limit.',
     },
     'item.add_empty': {
         'zh-CN': '请至少填写一个要新增的物品。',
@@ -258,12 +258,12 @@ ERROR_MESSAGES = {
         'en-US': 'Added quantity cannot be less than 1.',
     },
     'item.add_quantity_above_max': {
-        'zh-CN': '新增数量不能大于 99999。',
-        'en-US': 'Added quantity cannot exceed 99999.',
+        'zh-CN': '新增数量不能超过该物品的上限。',
+        'en-US': 'The added quantity cannot exceed this item’s limit.',
     },
     'item.add_total_above_max': {
-        'zh-CN': '新增后物品总数不能大于 99999。',
-        'en-US': 'The total item quantity after adding cannot exceed 99999.',
+        'zh-CN': '新增后的物品总数不能超过该物品的上限。',
+        'en-US': 'The total after adding cannot exceed this item’s limit.',
     },
     'server.logs_unavailable': {
         'zh-CN': '服务器未处于可查看日志状态。',
