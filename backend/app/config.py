@@ -136,7 +136,10 @@ class Settings:
         self.server_controls_visible = _path_is_executable(Path(self.server_path) / self.server_binary_file)
         self.server_config_path = Path(self.server_path) / "Configs" / "config.json"
 
-        self.ascnet_launcher_path = (self._resolve('ASCNET_LAUNCHER_PATH', default_launcher_path()) or '').strip()
+        launcher_path = self._resolve('ASCNET_LAUNCHER_PATH')
+        if launcher_path is None:
+            launcher_path = default_launcher_path() if discover_launcher else ''
+        self.ascnet_launcher_path = launcher_path.strip()
         self.launcher_build = load_launcher_build(self.ascnet_launcher_path) if discover_launcher else None
         self._launcher_mongo_port: int | None = None
 

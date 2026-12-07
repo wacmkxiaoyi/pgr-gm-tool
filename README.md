@@ -2,7 +2,7 @@
 
 A FastAPI-based administration tool for PGR private servers (e.g., `AscNet`) and player data. The backend serves the static frontend, so only one process is required to run the application.
 
-> Current support: InfiniteLoop 4.9 (`f00f3396d3ca5c672389169eb65f41f36fd13383`, Launcher 1.0.33). GM resources remain from the previously imported PGR_Data snapshot; the latest EN stage-name changes are pending a refreshed source.
+> Current support: InfiniteLoop 4.9 (`5a8150cafa6de6ba3eb8c4c29fc64842f8404737`, Launcher 1.1.0). EN and CN TSV assets were refreshed from PGR_Data `323fc3d55`.
 
 >[!TIP]
 >If you have any setup question about this tool, it is a good choice to use "Chat with Copilot"
@@ -53,7 +53,7 @@ Run `quick_start.bat` from the repository root. It:
 4. Installs missing or incompatible packages from `backend/requirements.txt`.
 5. Starts the application at `http://127.0.0.1:8000/login`.
 
-On Windows, the application checks `%LOCALAPPDATA%\AscNetLauncher\local\build-state.json` automatically. When present, it uses the Launcher's actual build and random ports for server and database management. To use another local root:
+On Windows, the application automatically checks the Launcher’s configured library, defaulting to `%LOCALAPPDATA%\AscNetLauncher\local`. When present, it uses the Launcher's actual build and assigned ports for server and database management. To specify a local root explicitly:
 
 ```bat
 quick_start.bat --ASCNET_LAUNCHER_PATH "D:\AscNetLauncher\local"
@@ -71,7 +71,7 @@ Install Python 3.12+ and run from the project directory:
 bash quick_start.sh
 ```
 
-The script creates `.venv`, installs dependencies and starts the application. With the native macOS AscNet Launcher, the application automatically reads `~/Library/Application Support/AscNetLauncher/local/build-state.json`. Complete Launcher setup first. Server process management defaults to disabled; use `--ENABLE_SERVER_MANAGEMENT true` to enable GM's server controls.
+The script creates `.venv`, installs dependencies and starts the application. With the native macOS AscNet Launcher, the application automatically checks the configured library, defaulting to `~/Library/Application Support/AscNetLauncher/local`. Complete Launcher setup first. Server process management defaults to disabled; use `--ENABLE_SERVER_MANAGEMENT true` to enable GM's server controls.
 
 On macOS, GM reads the verified running build's MongoDB port, including `27017` when Launcher reuses an existing MongoDB. With no server running it uses the build's configured port and ignores a leftover runtime override. The config editor writes the Launcher library's persistent `config.json`, which is used on the next server start. If the database port changes, restart GM before editing player data. If Launcher reuses an external AscNet server whose database GM cannot verify, disable discovery (`ASCNET_LAUNCHER_PATH=""`) and configure the verified server and MongoDB connection explicitly.
 
@@ -162,7 +162,7 @@ Daily and weekly task resets follow the server's configured reset boundaries. Th
 
 Clash Reflection's legacy anchor-skipped payout repair runs on server login, once per eligible run, using the saved rotation history and inventory claim receipts. New payouts record `terminal_paid_group_id` and `terminal_skipped_score`; GM edits preserve these markers, timestamps and receipts. Changing balances or stage records does not perform the repair or recalculate War Zone area best scores or Pain Cage Intensive Battle strategy score bonuses. War Zone areas retain independent best scores even when they share a stage.
 
-GM edits preserve the server's `/warzone` difficulty fluctuation and zone override, area/stage best-run wave records, `/ppc` Intensive Battle boss/weakness selections, and pending TRPG punishment fights. War Zone wave records are keyed by both area and stage, so areas sharing a stage keep separate timers and scores. Raw stage edits do not reset these records, challenge attempts or weekly progression. `/warzone dmg` changes install-wide scoring in the server runtime's `Configs/simulated_battlefield.local.json`; it is separate from player data and GM's `config.json` editor. Launcher 1.0.33 retains the version-1 build-state contract; client patch updates remain managed by Launcher Setup/Play.
+GM edits preserve the server's `/warzone` difficulty fluctuation and zone override, area/stage best-run wave records, `/ppc` Intensive Battle boss/weakness selections, pending TRPG punishment fights, Arena Forge personal bests, and custom keypad settings. War Zone wave records are keyed by both area and stage, so areas sharing a stage keep separate timers and scores. Raw stage edits do not reset these records, challenge attempts or weekly progression. `/warzone dmg` changes install-wide scoring in the server runtime's `Configs/simulated_battlefield.local.json`; it is separate from player data and GM's `config.json` editor. Launcher 1.1.0 retains the version-1 build-state contract; client patch updates remain managed by Launcher Setup/Play.
 
 Back up MongoDB before starting an upgraded InfiniteLoop server. When creating unique identity indexes, the server may archive duplicate documents rather than merge their data. GM account password reset is disabled in both the UI and API.
 
@@ -220,7 +220,7 @@ The application and both quick-start scripts default to `false`, including when 
 
 #### AscNet Launcher Integration
 
-`ASCNET_LAUNCHER_PATH` defaults to `%LOCALAPPDATA%\AscNetLauncher\local` on Windows and `~/Library/Application Support/AscNetLauncher/local` on macOS. On other platforms it uses `LOCALAPPDATA` when available, otherwise empty. An explicit path overrides automatic discovery; an empty value disables it. When no `build-state.json` exists there, ordinary configuration is used. A present but invalid build produces a descriptive startup error.
+`ASCNET_LAUNCHER_PATH` overrides automatic discovery; an empty value disables it. Otherwise GM honors the custom `localRoot` in Launcher’s `AscNet/Launcher/settings.json` under the per-user data folder. If no custom root is configured, GM checks `%LOCALAPPDATA%\AscNetLauncher\local` on Windows or `~/Library/Application Support/AscNetLauncher/local` on macOS. A missing build in the default directory falls back to ordinary configuration. If you moved the library, open Launcher first to repair its saved paths before starting GM.
 
 Connection/runtime selection uses this precedence: **Launcher state > service directory/configuration > manual connection parameters** (including `MONGO_URI`). Within each option, CLI values override environment values.
 

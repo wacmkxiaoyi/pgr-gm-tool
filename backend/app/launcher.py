@@ -54,9 +54,28 @@ def running_under_wine() -> bool:
 
 def default_launcher_path() -> str:
     if sys.platform == 'darwin':
-        return str(Path.home() / 'Library' / 'Application Support' / 'AscNetLauncher' / 'local')
-    base = os.environ.get('LOCALAPPDATA')
-    return str(Path(base) / 'AscNetLauncher' / 'local') if base else ''
+        base = Path.home() / 'Library' / 'Application Support'
+    elif local_app_data := os.environ.get('LOCALAPPDATA'):
+        base = Path(local_app_data)
+    else:
+        return ''
+    preferences = base / 'AscNet' / 'Launcher' / 'settings.json'
+    try:
+        data = json.loads(preferences.read_text(encoding='utf-8-sig'))
+    except FileNotFoundError:
+        data = {}
+    except (OSError, ValueError) as error:
+        raise ValueError(f'Cannot read Launcher settings at {preferences}; set ASCNET_LAUNCHER_PATH explicitly') from error
+    if not isinstance(data, dict):
+        raise ValueError(f'Invalid Launcher settings at {preferences}; set ASCNET_LAUNCHER_PATH explicitly')
+    custom = data.get('localRoot')
+    if custom is not None:
+        if not isinstance(custom, str) or not (path := Path(custom)).is_absolute() or path.parent == path:
+            raise ValueError(f'Invalid localRoot at {preferences}; set ASCNET_LAUNCHER_PATH explicitly')
+        if not (path / 'build-state.json').is_file():
+            raise ValueError(f'No build-state.json in Launcher localRoot {path}; complete Launcher Setup first')
+        return str(path)
+    return str(base / 'AscNetLauncher' / 'local')
 
 
 @dataclass(frozen=True)
@@ -190,7 +209,8 @@ def load_launcher_build(path: str) -> LauncherBuild | None:
         for key in ('serverDirectory', 'resourceDirectory'):
             directory = Path(data[key])
             if not directory.is_absolute() or not directory.is_dir() or not directory.resolve().is_relative_to(root):
-                raise ValueError(f'{key} must be an existing absolute directory beneath {root}')
+                raise ValueError(f'{key} must be an existing absolute directory beneath {root}. '
+                                 'If the library was moved, open Launcher to repair its saved paths first')
             directories.append(directory.resolve())
         executables = []
         for key in ('dotnet', 'mongod'):

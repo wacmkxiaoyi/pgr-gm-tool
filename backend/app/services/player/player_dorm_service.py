@@ -75,8 +75,11 @@ class PlayerDormService:
                 raise_http_error(404, "player.not_found", {"uid": uid})
             dorm = document.get("dorm") if isinstance(document.get("dorm"), dict) else {}
             existing = dorm.get("furniture") if isinstance(dorm.get("furniture"), list) else []
+            queue = dorm.get("furniture_create_list")
+            reserved = [entry.get("furniture") for entry in queue if isinstance(entry, dict)] if isinstance(queue, list) else []
             next_id = max(1, parse_optional_int(dorm.get("next_furniture_id")) or 1,
-                          max((parse_optional_int(item.get("_id")) or 0 for item in existing if isinstance(item, dict)), default=0) + 1)
+                          max((parse_optional_int(item.get("_id")) or 0 for item in [*existing, *reserved]
+                               if isinstance(item, dict)), default=0) + 1)
             new_items: list[dict[str, Any]] = []
 
             def build(config_id: int) -> dict[str, Any]:
@@ -132,7 +135,7 @@ class PlayerDormService:
             unlocks = self._collection_schema.materialize_write(config_ids, "dorm.furniture_unlocks")
             query: dict[str, Any] = {"player_data._id": Int64(uid)}
             # Compare only affected fields, preserving concurrent unrelated player edits.
-            paths = ["furniture", "furniture_unlocks", "next_furniture_id"]
+            paths = ["furniture", "furniture_unlocks", "next_furniture_id", "furniture_create_list"]
             if payload.unlock_all:
                 paths.append("rooms")
             for key in paths:

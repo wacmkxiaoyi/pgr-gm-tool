@@ -17,6 +17,131 @@
     }
   },
   "players[*]": {
+    "arena_forge_pbs": {
+      "type": "array",
+      "default": [],
+      "schema": {
+        "type": "object",
+        "schema": {
+          "k": {
+            "type": "string"
+          },
+          "v": {
+            "type": "object",
+            "schema": {
+              "best_time_ms": {
+                "type": "number",
+                "default": 0
+              },
+              "clears": {
+                "type": "number",
+                "default": 0
+              },
+              "last_clear_unix": {
+                "type": "number",
+                "default": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "key_pad_setting": {
+      "type": "object",
+      "default": null,
+      "schema": {
+        "CurSchemeId": {
+          "type": "number",
+          "default": 0
+        },
+        "PlayerKeyPadSettingList": {
+          "type": "array",
+          "default": [],
+          "schema": {
+            "type": "object",
+            "schema": {
+              "SchemeId": {
+                "type": "number",
+                "default": 0
+              },
+              "Version": {
+                "type": "number",
+                "default": 0
+              },
+              "BallDirection": {
+                "type": "number",
+                "default": 0
+              },
+              "IsShowFps": {
+                "type": "boolean",
+                "default": false
+              },
+              "IsShowSignal": {
+                "type": "boolean",
+                "default": false
+              },
+              "IsShowQteIcon": {
+                "type": "boolean",
+                "default": false
+              },
+              "JoystickType": {
+                "type": "number",
+                "default": 0
+              },
+              "SafeScreenAreaWidth": {
+                "type": "number",
+                "default": 0.0
+              },
+              "SafeScreenAreaHeight": {
+                "type": "number",
+                "default": 0.0
+              },
+              "UiData": {
+                "type": "array",
+                "default": [],
+                "schema": {
+                  "type": "object",
+                  "schema": {
+                    "k": {
+                      "type": "number"
+                    },
+                    "v": {
+                      "type": "object",
+                      "schema": {
+                        "PositionX": {
+                          "type": "number",
+                          "default": 0.0
+                        },
+                        "PositionY": {
+                          "type": "number",
+                          "default": 0.0
+                        },
+                        "Scale": {
+                          "type": "number",
+                          "default": 0.0
+                        },
+                        "Alpha": {
+                          "type": "number",
+                          "default": 0.0
+                        },
+                        "IsActive": {
+                          "type": "boolean",
+                          "default": false
+                        },
+                        "IsShowPcTips": {
+                          "type": "boolean",
+                          "default": false
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "trpg": {
       "type": "object",
       "schema": {

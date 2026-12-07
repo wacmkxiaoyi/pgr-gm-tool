@@ -72,6 +72,35 @@ def test_explicit_launcher_path_precedence(local_build, tmp_path, monkeypatch):
     assert Settings({'ASCNET_LAUNCHER_PATH': ''}).launcher_build is None
 
 
+def test_launcher_custom_root_and_moved_paths(local_build, tmp_path):
+    base = local_build.root.parent.parent
+    preferences = base / 'AscNet' / 'Launcher' / 'settings.json'
+    preferences.parent.mkdir(parents=True)
+    custom = tmp_path / 'Custom library 存档'
+    preferences.write_text(json.dumps({'localRoot': str(custom)}), encoding='utf-8')
+    with pytest.raises(ValueError, match='complete Launcher Setup'):
+        Settings()
+    assert Settings({'ASCNET_LAUNCHER_PATH': ''}).launcher_build is None
+    assert Settings({'ASCNET_LAUNCHER_PATH': str(local_build.root)}).launcher_build == local_build
+
+    local_build.root.rename(custom)
+    state_path = custom / 'build-state.json'
+    original = state_path.read_text(encoding='utf-8')
+    with pytest.raises(ValueError, match='library was moved'):
+        Settings()
+    assert state_path.read_text(encoding='utf-8') == original
+    state = json.loads(original)
+    for key in ('serverDirectory', 'resourceDirectory', 'dotnet', 'mongod'):
+        state[key] = str(custom / Path(state[key]).relative_to(local_build.root))
+    state_path.write_text(json.dumps(state), encoding='utf-8')
+    settings = Settings()
+    build = settings.launcher_build
+    assert build.root == custom
+    assert build.config_editor_path.is_relative_to(custom)
+    assert str(custom / 'data' / 'mongo') in build.mongo_command
+    assert settings.mongo_port == local_build.mongo_port
+
+
 def test_default_discovery_overrides_paths_ports_and_uri(local_build):
     settings = Settings({'SERVER_PATH': 'wrong', 'SERVER_BINARY_FILE': 'wrong.exe',
                          'SDK_SERVER_PORT': 1, 'GAME_SERVER_PORT': 2,

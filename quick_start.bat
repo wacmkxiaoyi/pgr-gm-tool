@@ -3,8 +3,8 @@ setlocal EnableExtensions
 pushd "%~dp0"
 
 rem Automatic Git updates (default true); timeout covers all Git operations in seconds.
-set "AUTO_UPDATE=true"
-set "AUTO_UPDATE_TIMEOUT=20"
+if not defined AUTO_UPDATE set "AUTO_UPDATE=true"
+if not defined AUTO_UPDATE_TIMEOUT set "AUTO_UPDATE_TIMEOUT=20"
 
 rem Healthy check
 rem set "HEALTHY_CHECK_INTERVAL=60"

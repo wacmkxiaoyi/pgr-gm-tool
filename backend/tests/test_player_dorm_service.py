@@ -174,6 +174,25 @@ def test_dorm_schema_preserves_sample_fields_and_bson_types():
     assert dorm == before
 
 
+@pytest.mark.parametrize('conflict', [False, True])
+def test_furniture_grant_reserves_queued_ids(dorm_service, conflict):
+    service, collection = dorm_service
+    queue = [{"pos": 1, "furniture": {"_id": 20}, "count": 1}]
+    collection.find_one.return_value['dorm']['furniture_create_list'] = queue
+    collection.update_one.return_value = SimpleNamespace(modified_count=int(not conflict))
+    operation = service.add_furniture(42, AddFurnitureRequest(config_ids=[10], addition_ids=[]))
+    if conflict:
+        with pytest.raises(AppError) as error:
+            asyncio.run(operation)
+        assert error.value.status_code == 409
+    else:
+        assert asyncio.run(operation).added_count == 1
+    query, update = collection.update_one.await_args.args
+    assert query['dorm.furniture_create_list'] == queue
+    assert update['$push']['dorm.furniture']['$each'][0]['_id'] == 21
+    assert update['$set']['dorm.next_furniture_id'] == 22
+
+
 def test_add_furniture_preserves_existing_records_and_rotates_attributes(dorm_service, monkeypatch):
     service, collection = dorm_service
     entries = {index: {"TypeId": 1, "SuitId": 4} for index in range(10, 16)}

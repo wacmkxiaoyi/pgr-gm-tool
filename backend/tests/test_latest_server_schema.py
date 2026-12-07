@@ -29,6 +29,33 @@ from backend.app.services.player.equips.partner import build_partner_max_save_te
 from backend.app.utils.resource_language import resource_language
 
 
+def _forge_and_keypad_sample():
+    return {
+        'arena_forge_pbs': [{'k': 'fight-a', 'v': {
+            'best_time_ms': Int64(12500), 'clears': 3, 'last_clear_unix': Int64(2**32),
+        }}],
+        'key_pad_setting': {'CurSchemeId': 1, 'PlayerKeyPadSettingList': [
+            {'SchemeId': 1, 'UiData': [{'k': 10, 'v': {'PositionX': 12.5, 'Scale': 0.75}}]},
+            {'SchemeId': 2, 'UiData': []},
+        ]},
+    }
+
+
+def test_forge_and_keypad_bson_defaults_and_state():
+    schema = DatabaseSchemaRuntime().get_collection_schema('players')
+    assert schema.build_default('arena_forge_pbs') == []
+    assert schema.build_default('key_pad_setting') is None
+    sample = _forge_and_keypad_sample()
+    result = BSON.encode({key: schema.materialize_subpath(key, value) for key, value in sample.items()}).decode()
+    assert result['arena_forge_pbs'] == sample['arena_forge_pbs']
+    assert isinstance(result['arena_forge_pbs'][0]['v']['best_time_ms'], Int64)
+    first, second = result['key_pad_setting']['PlayerKeyPadSettingList']
+    assert first['UiData'][0]['k'] == 10
+    assert first['UiData'][0]['v']['PositionX'] == 12.5
+    assert first['UiData'][0]['v']['Scale'] == 0.75
+    assert second['UiData'] == []
+
+
 def _trpg_sample(examining=True):
     return {
         'cn_first_pay_client_version': '4.9.0',
@@ -448,6 +475,10 @@ def test_memory_edits_clear_only_target_recycle_mark(monkeypatch, operation):
     rows.append(service._build_memory_document(template_id, rows))
     for row in rows:
         row['IsRecycle'] = True
+    rows[0]['UnconfirmedResonanceInfo'] = [{
+        'Slot': 1, 'Type': 1, 'CharacterId': 1011002, 'TemplateId': 7,
+        'UseItemId': 0, 'IsUseEquip': False,
+    }]
     document = {'_id': 'character', 'characters': [{'_id': 1011002}], 'equips': rows}
     writes = []
 
@@ -477,6 +508,7 @@ def test_memory_edits_clear_only_target_recycle_mark(monkeypatch, operation):
                     UpdateEquipRequest(field=operation, value=2 if operation == 'level' else 1)))
     updated = writes[0]['$set']['equips']
     assert updated[0]['IsRecycle'] is False
+    assert updated[0]['UnconfirmedResonanceInfo'] == rows[0]['UnconfirmedResonanceInfo']
     assert updated[1]['IsRecycle'] is True
     assert updated[1] == rows[1]
     if operation == 'wear':
@@ -620,7 +652,7 @@ def test_profile_and_rainbow_edits_only_update_requested_fields(monkeypatch, epo
                    'Name': 'original', 'Gender': 1, 'ChangeGenderTime': 12345,
                    'PointRecordInfo': [{'_id': 1, 'PointTypes': [2, 3]}]},
                  **_everyday_sample(), **_small_rewards_sample(), **_reset_cycle_sample(epoch), **_version49_sample(),
-               **_trpg_sample(examining=bool(epoch)),
+               **_trpg_sample(examining=bool(epoch)), **_forge_and_keypad_sample(),
                'transfinite': _transfinite_sample(paid=bool(epoch)), 'simulated_battlefield': _arena_sample(),
                'boss_inshot': {'characters': [{'character_id': 1011002, 'selected_talents': [7, 0, 9]}]},
                'version47_concert_preheating': {'activity_id': 1, 'completed_stage_ids': [101, 109]}}
