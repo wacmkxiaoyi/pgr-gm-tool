@@ -2,7 +2,7 @@
 
 A FastAPI-based administration tool for PGR private servers (e.g., `AscNet`) and player data. The backend serves the static frontend, so only one process is required to run the application.
 
-> Current support: InfiniteLoop 4.9 (`5a8150cafa6de6ba3eb8c4c29fc64842f8404737`, Launcher 1.1.0). EN and CN TSV assets were refreshed from PGR_Data `323fc3d55`.
+> Current support: InfiniteLoop 4.9 (`3ddfd897ab0a864e0a776c3c6735bbb1eafc95f1`, desktop Launcher 1.1.2). EN and CN TSV assets were refreshed from PGR_Data `323fc3d55`.
 
 >[!TIP]
 >If you have any setup question about this tool, it is a good choice to use "Chat with Copilot"
@@ -162,9 +162,9 @@ Daily and weekly task resets follow the server's configured reset boundaries. Th
 
 Clash Reflection's legacy anchor-skipped payout repair runs on server login, once per eligible run, using the saved rotation history and inventory claim receipts. New payouts record `terminal_paid_group_id` and `terminal_skipped_score`; GM edits preserve these markers, timestamps and receipts. Changing balances or stage records does not perform the repair or recalculate War Zone area best scores or Pain Cage Intensive Battle strategy score bonuses. War Zone areas retain independent best scores even when they share a stage.
 
-GM edits preserve the server's `/warzone` difficulty fluctuation and zone override, area/stage best-run wave records, `/ppc` Intensive Battle boss/weakness selections, pending TRPG punishment fights, Arena Forge personal bests, and custom keypad settings. War Zone wave records are keyed by both area and stage, so areas sharing a stage keep separate timers and scores. Raw stage edits do not reset these records, challenge attempts or weekly progression. `/warzone dmg` changes install-wide scoring in the server runtime's `Configs/simulated_battlefield.local.json`; it is separate from player data and GM's `config.json` editor. Launcher 1.1.0 retains the version-1 build-state contract; client patch updates remain managed by Launcher Setup/Play.
+GM edits preserve the server's `/warzone` difficulty fluctuation and zone override, area/stage best-run wave records, `/ppc` Intensive Battle boss/weakness selections, pending TRPG punishment fights, Arena Forge personal bests, custom keypad settings, mentor progress, and saved team skills and cutscene selections. War Zone wave records are keyed by both area and stage, so areas sharing a stage keep separate timers and scores. Raw stage edits do not reset these records, challenge attempts or weekly progression. `/warzone dmg` changes install-wide scoring in the server runtime's `Configs/simulated_battlefield.local.json`; it is separate from player data and GM's `config.json` editor. Launcher 1.1.2 retains the version-1 build-state contract; client patch updates remain managed by Launcher Setup/Play.
 
-Back up MongoDB before starting an upgraded InfiniteLoop server. When creating unique identity indexes, the server may archive duplicate documents rather than merge their data. GM account password reset is disabled in both the UI and API.
+Back up MongoDB before starting an upgraded InfiniteLoop server. When creating unique identity indexes, the server may archive duplicate documents rather than merge their data. GM account password reset is disabled in both the UI and API. GM automatically ends active mentor relationships before deleting an account and preserves graduated student records. For linked accounts, stop the game and SDK servers and leave MongoDB running until deletion completes, so online sessions cannot restore stale relationships.
 
 Stage management edits raw completion records only. It does not synchronize CerberusGame story points, route choices, star-reward claims, or activity teams; those are separate server-owned activity state.
 

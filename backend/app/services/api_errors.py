@@ -57,6 +57,14 @@ ERROR_MESSAGES = {
         'zh-CN': '数据库服务未处于正常状态，暂时无法修改玩家信息。',
         'en-US': 'The database service is not healthy, so the player profile cannot be updated.',
     },
+    'account.mentor_cleanup_requires_offline': {
+        'zh-CN': '请先停止游戏和 SDK 服务（保留 MongoDB 运行），再重试删除。GM 会自动解除师徒关系。',
+        'en-US': 'Stop the game and SDK servers, leave MongoDB running, then retry. GM will end the mentor relationships automatically.',
+    },
+    'account.mentor_cleanup_failed': {
+        'zh-CN': '师徒关系清理未完成，账号未删除。请检查数据库连接后重试。',
+        'en-US': 'Mentor cleanup did not finish. The account was not deleted. Check the database connection and retry.',
+    },
     'account.not_found': {
         'zh-CN': '未找到对应 UID 的账户。',
         'en-US': 'No account was found for the specified UID.',

@@ -7,6 +7,7 @@ from bson import BSON, Binary
 from bson.int64 import Int64
 
 from backend.app.services import database_accounts
+from backend.app.services.api_errors import AppError
 from backend.app.services.database_accounts import DatabaseAccountsService
 from backend.app.services.db_schema_runtime import DatabaseSchemaRuntime
 from backend.app.services.player import player_characters as resources
@@ -251,11 +252,98 @@ def test_delete_account_removes_every_player_rank_projection(monkeypatch):
     names = ("accounts", "players", "characters", "inventory", "stages", "boss_inshot_rank_entries",
              "same_color_game_rank_entries", "transfinite_tower_rank_entries")
     collections = {name: Collection() for name in names}
+    collections["accounts"].document = {"_id": "account"}
     monkeypatch.setattr(database_accounts, "create_mongo_client", lambda _: Client(collections))
     service = DatabaseAccountsService(SimpleNamespace(mongo_db="test"), DatabaseSchemaRuntime())
     assert asyncio.run(service.delete_account(42))
     for name in names[-3:]:
         assert collections[name].deletes == [{"player_id": 42}]
+
+
+@pytest.mark.parametrize('online', [False, True])
+def test_delete_account_cleans_both_sides_before_writing(monkeypatch, online):
+    from unittest.mock import AsyncMock
+
+    names = ("accounts", "players", "characters", "inventory", "stages", "boss_inshot_rank_entries",
+             "same_color_game_rank_entries", "transfinite_tower_rank_entries")
+    collections = {name: Collection() for name in names}
+    collections['accounts'].document = {'_id': 'account'}
+    players = collections["players"]
+    players.find_one = AsyncMock(return_value={"_id": "linked-player"})
+    monkeypatch.setattr(database_accounts, "create_mongo_client", lambda _: Client(collections))
+    monkeypatch.setattr(database_accounts, '_server_ports_are_closed', lambda _: not online)
+    service = DatabaseAccountsService(SimpleNamespace(mongo_db="test"), DatabaseSchemaRuntime())
+
+    async def cleanup(query, update):
+        assert not collections['accounts'].deletes
+        return SimpleNamespace(acknowledged=True)
+
+    players.update_many = AsyncMock(side_effect=cleanup)
+    if online:
+        with pytest.raises(AppError) as error:
+            asyncio.run(service.delete_account(42))
+        assert (error.value.status_code, error.value.code) == (409, 'account.mentor_cleanup_requires_offline')
+        players.update_many.assert_not_awaited()
+        assert all(not collection.deletes for collection in collections.values())
+        return
+
+    assert asyncio.run(service.delete_account(42))
+    query, projection = players.find_one.await_args.args
+    own, reverse_teacher, reverse_student = query["$or"]
+    assert own["player_data._id"] == 42
+    assert own["$or"][0]["mentor.teacher_id"] == {"$gt": 0}
+    assert own["$or"][1]["mentor.students"]["$elemMatch"]["is_graduate"] == {"$ne": True}
+    assert reverse_teacher == {"player_data._id": {'$ne': 42}, "mentor.teacher_id": 42}
+    student_match = {"player_id": 42, "is_graduate": {"$ne": True}}
+    assert reverse_student["mentor.students"]["$elemMatch"] == student_match
+    assert projection == {"_id": 1}
+    detach, remove = players.update_many.await_args_list
+    assert detach.args == (reverse_teacher, {'$set': {
+        'mentor.teacher_id': 0, 'mentor.join_time': 0, 'mentor.reach_time': 0, 'mentor.send_gift_count': 0,
+    }})
+    assert remove.args == (reverse_student, {'$pull': {'mentor.students': student_match}})
+    assert collections['accounts'].deletes == [{'uid': 42}]
+
+
+def test_delete_account_can_retry_after_partial_mentor_cleanup(monkeypatch):
+    from unittest.mock import AsyncMock
+    from pymongo.errors import OperationFailure
+
+    names = ('accounts', 'players', 'characters', 'inventory', 'stages', 'boss_inshot_rank_entries',
+             'same_color_game_rank_entries', 'transfinite_tower_rank_entries')
+    collections = {name: Collection() for name in names}
+    collections['accounts'].document = {'_id': 'account'}
+    players = collections['players']
+    players.document = {'_id': 'linked-player'}
+    ok = SimpleNamespace(acknowledged=True)
+    players.update_many = AsyncMock(side_effect=[ok, OperationFailure('write failed'), ok, ok])
+    monkeypatch.setattr(database_accounts, 'create_mongo_client', lambda _: Client(collections))
+    monkeypatch.setattr(database_accounts, '_server_ports_are_closed', lambda _: True)
+    service = DatabaseAccountsService(SimpleNamespace(mongo_db='test'), DatabaseSchemaRuntime())
+
+    with pytest.raises(AppError) as error:
+        asyncio.run(service.delete_account(42))
+    assert (error.value.status_code, error.value.code) == (503, 'account.mentor_cleanup_failed')
+    assert all(not collection.deletes for collection in collections.values())
+    assert asyncio.run(service.delete_account(42))
+    assert players.update_many.await_args_list[:2] == players.update_many.await_args_list[2:]
+    assert collections['accounts'].deletes == [{'uid': 42}]
+
+
+@pytest.mark.parametrize('probe', ['closed', 'listening', 'ambiguous'])
+def test_mentor_maintenance_requires_both_server_ports_closed(monkeypatch, probe):
+    from contextlib import nullcontext
+    from unittest.mock import Mock
+
+    game = ExceptionGroup('refused', [ConnectionRefusedError()])
+    sdk = {'closed': ConnectionRefusedError(), 'listening': nullcontext(),
+           'ambiguous': ExceptionGroup('mixed', [ConnectionRefusedError(), TimeoutError()])}[probe]
+    connect = Mock(side_effect=[game, sdk])
+    monkeypatch.setattr(database_accounts.socket, 'create_connection', connect)
+    settings = SimpleNamespace(game_server_host='0.0.0.0', game_server_port=2335,
+                               sdk_server_host='localhost', sdk_server_port=8080)
+    assert database_accounts._server_ports_are_closed(settings) == (probe == 'closed')
+    assert [call.args[0] for call in connect.call_args_list] == [('127.0.0.1', 2335), ('localhost', 8080)]
 
 
 def test_add_existing_item_updates_only_count_preserving_purchase_metadata(monkeypatch):

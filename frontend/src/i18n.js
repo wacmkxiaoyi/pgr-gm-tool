@@ -538,6 +538,8 @@ const messages = {
       databaseUnhealthyPlayerUpdate: '数据库服务未处于正常状态，暂时无法修改玩家资料。',
       databaseUnhealthyEquipView: '数据库服务未处于正常状态，暂时无法管理装备。',
       accountNotFound: '未找到对应 UID 的账户。',
+      accountMentorCleanupRequiresOffline: '请先停止游戏和 SDK 服务（保留 MongoDB 运行），再重试删除。GM 会自动解除师徒关系。',
+      accountMentorCleanupFailed: '师徒关系清理未完成，账号未删除。请检查数据库连接后重试。',
       accountSelectionRequired: '请先在账号管理中选择一个用户。',
       accountSelectedAccountMissing: '当前选择用户已不存在，请重新选择。',
       accountPasswordTooShort: '新密码长度必须大于等于 6 位。',
@@ -1505,6 +1507,8 @@ const messages = {
       databaseUnhealthyEquipView:
         'The database service is not healthy, so cannot manage equips now.',
       accountNotFound: 'No account was found for the specified UID.',
+      accountMentorCleanupRequiresOffline: 'Stop the game and SDK servers, leave MongoDB running, then retry. GM will end the mentor relationships automatically.',
+      accountMentorCleanupFailed: 'Mentor cleanup did not finish. The account was not deleted. Check the database connection and retry.',
       accountSelectionRequired: 'Select an account in account management first.',
       accountSelectedAccountMissing:
         'The selected account no longer exists. Please select another one.',
@@ -2166,6 +2170,8 @@ const API_ERROR_TRANSLATION_KEYS = {
   'character.max_failed': 'runtime.characterDetailMaxAllFailed',
   'character.max_all_failed': 'runtime.characterManagementMaxAllFailed',
   'account.not_found': 'runtime.accountNotFound',
+  'account.mentor_cleanup_requires_offline': 'runtime.accountMentorCleanupRequiresOffline',
+  'account.mentor_cleanup_failed': 'runtime.accountMentorCleanupFailed',
   'account.selection_required': 'runtime.accountSelectionRequired',
   'account.selected_account_missing': 'runtime.accountSelectedAccountMissing',
   'account.password_too_short': 'runtime.accountPasswordTooShort',

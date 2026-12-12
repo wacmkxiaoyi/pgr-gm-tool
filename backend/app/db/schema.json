@@ -17,6 +17,366 @@
     }
   },
   "players[*]": {
+    "client_is_android": {
+      "type": "boolean",
+      "default": null
+    },
+    "mentor": {
+      "type": "object",
+      "default": null,
+      "schema": {
+        "player_type": {
+          "type": "number",
+          "default": 0
+        },
+        "has_graduated": {
+          "type": "boolean",
+          "default": false
+        },
+        "teacher_id": {
+          "type": "number",
+          "default": 0
+        },
+        "join_time": {
+          "type": "number",
+          "default": 0
+        },
+        "reach_time": {
+          "type": "number",
+          "default": 0
+        },
+        "send_gift_count": {
+          "type": "number",
+          "default": 0
+        },
+        "students": {
+          "type": "array",
+          "default": [],
+          "schema": {
+            "player_id": {
+              "type": "number",
+              "default": 0
+            },
+            "join_time": {
+              "type": "number",
+              "default": 0
+            },
+            "reach_time": {
+              "type": "number",
+              "default": 0
+            },
+            "is_graduate": {
+              "type": "boolean",
+              "default": false
+            },
+            "graduate_time": {
+              "type": "number",
+              "default": 0
+            },
+            "send_gift_count": {
+              "type": "number",
+              "default": 0
+            },
+            "claimed_challenge_task_ids": {
+              "type": "array",
+              "default": [],
+              "schema": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "apply_list": {
+          "type": "array",
+          "default": [],
+          "schema": {
+            "apply_id": {
+              "type": "number",
+              "default": 0
+            },
+            "create_time": {
+              "type": "number",
+              "default": 0
+            }
+          }
+        },
+        "rejected_apply_cooldowns": {
+          "type": "array",
+          "default": [],
+          "schema": {
+            "k": {
+              "type": "number"
+            },
+            "v": {
+              "type": "number"
+            }
+          }
+        },
+        "daily_apply_count": {
+          "type": "number",
+          "default": 0
+        },
+        "daily_apply_day": {
+          "type": "number",
+          "default": -1
+        },
+        "tick_punish_until": {
+          "type": "number",
+          "default": 0
+        },
+        "tag": {
+          "type": "array",
+          "default": [],
+          "schema": {
+            "type": "number"
+          }
+        },
+        "online_tag": {
+          "type": "array",
+          "default": [],
+          "schema": {
+            "type": "number"
+          }
+        },
+        "announcement": {
+          "type": "string",
+          "default": ""
+        },
+        "has_published_announcement": {
+          "type": "boolean",
+          "default": false
+        },
+        "graduate_student_count": {
+          "type": "number",
+          "default": 0
+        },
+        "stage_reward": {
+          "type": "array",
+          "default": [],
+          "schema": {
+            "type": "number"
+          }
+        },
+        "weekly_task_reward": {
+          "type": "array",
+          "default": [],
+          "schema": {
+            "type": "number"
+          }
+        },
+        "daily_change_task_count": {
+          "type": "number",
+          "default": 0
+        },
+        "daily_received_task_count": {
+          "type": "number",
+          "default": 0
+        },
+        "weekly_task_complete_count": {
+          "type": "number",
+          "default": 0
+        },
+        "weekly_level": {
+          "type": "number",
+          "default": 0
+        },
+        "monthly_student_count": {
+          "type": "number",
+          "default": 0
+        },
+        "monthly_reset_key": {
+          "type": "number",
+          "default": 0
+        },
+        "daily_reset_key": {
+          "type": "number",
+          "default": -1
+        },
+        "weekly_reset_key": {
+          "type": "number",
+          "default": -1
+        },
+        "system_task": {
+          "type": "array",
+          "default": [],
+          "schema": {
+            "task_id": {
+              "type": "number",
+              "default": 0
+            },
+            "status": {
+              "type": "number",
+              "default": 0
+            },
+            "reward_id": {
+              "type": "number",
+              "default": 0
+            },
+            "has_change": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        "weekly_task": {
+          "type": "array",
+          "default": [],
+          "schema": {
+            "task_id": {
+              "type": "number",
+              "default": 0
+            },
+            "status": {
+              "type": "number",
+              "default": 0
+            },
+            "reward_id": {
+              "type": "number",
+              "default": 0
+            },
+            "has_change": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        "change_task_cache": {
+          "type": "array",
+          "default": [],
+          "schema": {
+            "k": {
+              "type": "number"
+            },
+            "v": {
+              "type": "array",
+              "default": [],
+              "schema": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "message": {
+          "type": "object",
+          "default": null,
+          "schema": {
+            "message_text": {
+              "type": "string",
+              "default": ""
+            },
+            "publish_time": {
+              "type": "number",
+              "default": 0
+            }
+          }
+        },
+        "weekly_activation": {
+          "type": "number",
+          "default": 0
+        },
+        "daily_activation_granted_count": {
+          "type": "number",
+          "default": 0
+        },
+        "mentor_chat_history": {
+          "type": "array",
+          "default": [],
+          "schema": {
+            "message_id": {
+              "type": "number",
+              "default": 0
+            },
+            "channel_type": {
+              "type": "number",
+              "default": 0
+            },
+            "msg_type": {
+              "type": "number",
+              "default": 0
+            },
+            "sender_id": {
+              "type": "number",
+              "default": 0
+            },
+            "target_id": {
+              "type": "number",
+              "default": 0
+            },
+            "icon": {
+              "type": "number",
+              "default": 0
+            },
+            "head_frame_id": {
+              "type": "number",
+              "default": 0
+            },
+            "create_time": {
+              "type": "number",
+              "default": 0
+            },
+            "nick_name": {
+              "type": "string",
+              "default": ""
+            },
+            "nameplate_id": {
+              "type": "number",
+              "default": 0
+            },
+            "content": {
+              "type": "string",
+              "default": null
+            },
+            "custom_content": {
+              "type": "string",
+              "default": null
+            },
+            "gift_id": {
+              "type": "number",
+              "default": 0
+            },
+            "gift_count": {
+              "type": "number",
+              "default": 0
+            },
+            "gift_status": {
+              "type": "number",
+              "default": 0
+            },
+            "curr_medal_id": {
+              "type": "number",
+              "default": 0
+            },
+            "guild_rank_level": {
+              "type": "number",
+              "default": 0
+            },
+            "guild_name": {
+              "type": "string",
+              "default": ""
+            },
+            "mentor_type": {
+              "type": "number",
+              "default": 0
+            },
+            "collect_word_id": {
+              "type": "number",
+              "default": 0
+            },
+            "chat_board_id": {
+              "type": "number",
+              "default": 0
+            }
+          }
+        },
+        "claimed_student_challenge_rewards": {
+          "type": "array",
+          "default": [],
+          "schema": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "arena_forge_pbs": {
       "type": "array",
       "default": [],
@@ -30,6 +390,10 @@
             "type": "object",
             "schema": {
               "best_time_ms": {
+                "type": "number",
+                "default": 0
+              },
+              "best_point": {
                 "type": "number",
                 "default": 0
               },
@@ -4140,7 +4504,10 @@
                 "v": 1021001
               }
             ],
-            "TeamName": ""
+            "TeamName": "",
+            "SelectedGeneralSkill": 0,
+            "EnterCgIndex": 0,
+            "SettleCgIndex": 0
           }
         }
       ],
@@ -4190,6 +4557,18 @@
             "TeamName": {
               "type": "string",
               "default": ""
+            },
+            "SelectedGeneralSkill": {
+              "type": "number",
+              "default": 0
+            },
+            "EnterCgIndex": {
+              "type": "number",
+              "default": 0
+            },
+            "SettleCgIndex": {
+              "type": "number",
+              "default": 0
             }
           }
         }

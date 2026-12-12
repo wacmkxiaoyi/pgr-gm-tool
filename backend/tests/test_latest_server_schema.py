@@ -32,7 +32,7 @@ from backend.app.utils.resource_language import resource_language
 def _forge_and_keypad_sample():
     return {
         'arena_forge_pbs': [{'k': 'fight-a', 'v': {
-            'best_time_ms': Int64(12500), 'clears': 3, 'last_clear_unix': Int64(2**32),
+            'best_time_ms': Int64(12500), 'best_point': 3500, 'clears': 3, 'last_clear_unix': Int64(2**32),
         }}],
         'key_pad_setting': {'CurSchemeId': 1, 'PlayerKeyPadSettingList': [
             {'SchemeId': 1, 'UiData': [{'k': 10, 'v': {'PositionX': 12.5, 'Scale': 0.75}}]},
@@ -49,11 +49,44 @@ def test_forge_and_keypad_bson_defaults_and_state():
     result = BSON.encode({key: schema.materialize_subpath(key, value) for key, value in sample.items()}).decode()
     assert result['arena_forge_pbs'] == sample['arena_forge_pbs']
     assert isinstance(result['arena_forge_pbs'][0]['v']['best_time_ms'], Int64)
+    legacy = copy.deepcopy(sample['arena_forge_pbs'])
+    del legacy[0]['v']['best_point']
+    assert schema.materialize_subpath('arena_forge_pbs', legacy)[0]['v']['best_point'] == 0
     first, second = result['key_pad_setting']['PlayerKeyPadSettingList']
     assert first['UiData'][0]['k'] == 10
     assert first['UiData'][0]['v']['PositionX'] == 12.5
     assert first['UiData'][0]['v']['Scale'] == 0.75
     assert second['UiData'] == []
+
+
+def _mentor_and_team_sample():
+    player_id = Int64(2**34)
+    return {
+        'client_is_android': True,
+        'mentor': {
+            'students': [{'player_id': player_id, 'claimed_challenge_task_ids': [3]}],
+            'rejected_apply_cooldowns': [{'k': player_id, 'v': Int64(2**35)}],
+            'change_task_cache': [{'k': player_id, 'v': [103, 104]}, {'k': Int64(player_id + 1), 'v': []}],
+            'claimed_student_challenge_rewards': ['student:3'],
+        },
+        'team_groups': [{'k': 1, 'v': {
+            'TeamData': [{'k': 1, 'v': Int64(1021001)}], 'SelectedGeneralSkill': 5,
+            'EnterCgIndex': 2, 'SettleCgIndex': 3,
+        }}],
+    }
+
+
+def test_mentor_and_team_defaults():
+    schema = DatabaseSchemaRuntime().get_collection_schema('players')
+    assert schema.build_default('mentor') is None
+    assert schema.build_default('client_is_android') is None
+    mentor = schema.materialize_subpath('mentor', {})
+    assert mentor['message'] is None and mentor['daily_apply_day'] == -1
+    assert mentor['daily_reset_key'] == mentor['weekly_reset_key'] == -1
+    assert mentor['students'] == mentor['change_task_cache'] == []
+    team = schema.materialize_subpath('team_groups', [{'k': 1, 'v': {'TeamName': 'Legacy'}}])[0]['v']
+    assert team['TeamName'] == 'Legacy'
+    assert team['SelectedGeneralSkill'] == team['EnterCgIndex'] == team['SettleCgIndex'] == 0
 
 
 def _trpg_sample(examining=True):
@@ -652,7 +685,7 @@ def test_profile_and_rainbow_edits_only_update_requested_fields(monkeypatch, epo
                    'Name': 'original', 'Gender': 1, 'ChangeGenderTime': 12345,
                    'PointRecordInfo': [{'_id': 1, 'PointTypes': [2, 3]}]},
                  **_everyday_sample(), **_small_rewards_sample(), **_reset_cycle_sample(epoch), **_version49_sample(),
-               **_trpg_sample(examining=bool(epoch)), **_forge_and_keypad_sample(),
+               **_trpg_sample(examining=bool(epoch)), **_forge_and_keypad_sample(), **_mentor_and_team_sample(),
                'transfinite': _transfinite_sample(paid=bool(epoch)), 'simulated_battlefield': _arena_sample(),
                'boss_inshot': {'characters': [{'character_id': 1011002, 'selected_talents': [7, 0, 9]}]},
                'version47_concert_preheating': {'activity_id': 1, 'completed_stage_ids': [101, 109]}}
@@ -846,6 +879,7 @@ def _read_persisted_classes(server):
         server / 'AscNet.Common/MsgPack/BigWorld/SkyGarden.cs',
         server / 'AscNet.Common/MsgPack/BigWorld/SgStreet.cs',
         server / 'AscNet.Common/MsgPack/Theatre5.cs',
+        server / 'AscNet.Common/MsgPack/Mentor.cs',
         server / 'AscNet.Common/MsgPack/Types.cs',
     ]
     classes = {}
@@ -902,6 +936,10 @@ def test_latest_schema_against_actual_server_types_and_mongodb_driver(transfinit
     schema = runtime.get_collection_schema('players')
     roots = {
         'client_region': 'string',
+        'client_is_android': 'bool?',
+        'mentor': 'MentorState',
+        'team_groups': 'Dictionary<int, TeamGroupDatum>',
+        'arena_forge_pbs': 'Dictionary<string, ArenaForgePbRecord>',
         'cn_first_pay_client_version': 'string',
         'trpg': 'TrpgState',
         'trpg_maze': 'TrpgMazeState',
@@ -995,7 +1033,9 @@ def test_latest_schema_against_actual_server_types_and_mongodb_driver(transfinit
                     return {'sample': build(inner_type, vector)}
                 return {'sample': build(inner_type, {'type': 'number', 'default': False if inner_type == 'bool' else 0})}
             assert node['type'] == 'array', plain
-            return [{'k': 'sample' if key.strip() == 'string' else 1, 'v': build(value_type.strip(), node['schema']['v'])}]
+            key_value = {'string': 'sample', 'long': Int64(1)}.get(key.strip(), 1)
+            entry = node['schema']
+            return [{'k': key_value, 'v': build(value_type.strip(), entry.get('schema', entry)['v'])}]
         assert plain in classes, plain
         properties = classes[plain]
         fields = node.get('schema', node)
@@ -1037,6 +1077,13 @@ def test_latest_schema_against_actual_server_types_and_mongodb_driver(transfinit
         return schema
 
     payload = {name: build(type_name, root_schema(name).resolve(name)) for name, type_name in roots.items()}
+    for name, value in _mentor_and_team_sample().items():
+        if name == 'mentor':
+            payload[name].update({k: v for k, v in value.items() if k != 'students'})
+            payload[name]['students'][0].update(value['students'][0])
+        else:
+            payload[name] = value
+    payload['arena_forge_pbs'] = _forge_and_keypad_sample()['arena_forge_pbs']
     payload.update(_small_rewards_sample())
     payload.update(_trpg_sample(examining=transfinite_state == 'paid'))
     for field, _ in arena_types.values():
@@ -1047,6 +1094,8 @@ def test_latest_schema_against_actual_server_types_and_mongodb_driver(transfinit
         payload[name] = schema.materialize_subpath(name, value)
     if transfinite_state == 'absent':
         payload['client_region'] = None
+        payload['client_is_android'] = None
+        payload['mentor'] = None
         payload['cn_first_pay_client_version'] = None
         for name in ('trpg', 'trpg_maze', 'trpg_shop_boss', 'player_data.PointRecordInfo'):
             payload[name] = schema.build_default(name)
