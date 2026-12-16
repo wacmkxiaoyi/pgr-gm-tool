@@ -234,6 +234,9 @@
 2704001	Assets/Product/Texture/Image/IconTools/E2GymnasticMd010011.png	Assets/Product/Texture/Image/IconToolsSp/E2GymnasticMd010011Sp.png	[17040111]	Assets/Product/Texture/Image/Arms/E2GymnasticMd010011.png	Artist 219			
 2705001	Assets/Product/Texture/Image/IconTools/E2GymnasticMd020011.png	Assets/Product/Texture/Image/IconToolsSp/E2GymnasticMd020011Sp.png	[17050111]	Assets/Product/Texture/Image/Arms/E2GymnasticMd020011.png	Artist 220			
 2706001	Assets/Product/Texture/Image/IconTools/E3GymnasticMd010011.png	Assets/Product/Texture/Image/IconToolsSp/E3GymnasticMd010011Sp.png	[17060111]	Assets/Product/Texture/Image/Arms/E3GymnasticMd010011.png	Artist 221	[17060121]	[17060131]	[17060141]
+2714001	Assets/Product/Texture/Image/IconTools/E2ChaosneedleMd010011.png	Assets/Product/Texture/Image/IconToolsSp/E2ChaosneedleMd010011Sp.png	[17140111]	Assets/Product/Texture/Image/Arms/E2ChaosneedleMd010011.png	Artist 222			
+2715001	Assets/Product/Texture/Image/IconTools/E2ChaosneedleMd020011.png	Assets/Product/Texture/Image/IconToolsSp/E2ChaosneedleMd020011Sp.png	[17150111]	Assets/Product/Texture/Image/Arms/E2ChaosneedleMd020011.png	Artist 223			
+2716001	Assets/Product/Texture/Image/IconTools/E3ChaosneedleMd010011.png	Assets/Product/Texture/Image/IconToolsSp/E3ChaosneedleMd010011Sp.png	[17160111]	Assets/Product/Texture/Image/Arms/E3ChaosneedleMd010011.png	Artist 224	[17160121]	[17160131]	[17160141]
 3011001	Assets/Product/Texture/Image/IconTools/EGouliangI01001.png	Assets/Product/Texture/Image/IconToolsSp/EGouliangI01001Sp.png		product/texture/image/rolewaferlihui/egouliangd01001.png.unity3d	zki_			
 3012001	Assets/Product/Texture/Image/IconTools/ESipeierI01001.png	Assets/Product/Texture/Image/IconToolsSp/ESipeierI01001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/ESipeierD01001.png	Chun Ri			
 3013001	Assets/Product/Texture/Image/IconTools/EModeerI01001.png	Assets/Product/Texture/Image/IconToolsSp/EModeerI01001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/EModeerD01001.png	Chun Ri			
@@ -855,6 +858,12 @@
 3046066	Assets/Product/Texture/Image/IconTools/EMousmeI01001.png	Assets/Product/Texture/Image/IconToolsSp/EMousmeI01001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/EMousmeD01001.png	Jie De Luo Lan			
 3056066	Assets/Product/Texture/Image/IconTools/EMousmeI02001.png	Assets/Product/Texture/Image/IconToolsSp/EMousmeI02001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/EMousmeD01002.png	Jie De Luo Lan			
 3066066	Assets/Product/Texture/Image/IconTools/EMousmeI03001.png	Assets/Product/Texture/Image/IconToolsSp/EMousmeI03001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/EMousmeD01003.png	Jie De Luo Lan			
+3016067	Assets/Product/Texture/Image/IconTools/E7AnniverI03001.png	Assets/Product/Texture/Image/IconToolsSp/E7AnniverI03001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/E7AnniverD01003.png	MERU			
+3026067	Assets/Product/Texture/Image/IconTools/E7AnniverI01001.png	Assets/Product/Texture/Image/IconToolsSp/E7AnniverI01001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/E7AnniverD01001.png	MERU			
+3036067	Assets/Product/Texture/Image/IconTools/E7AnniverI02001.png	Assets/Product/Texture/Image/IconToolsSp/E7AnniverI02001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/E7AnniverD01002.png	MERU			
+3046067	Assets/Product/Texture/Image/IconTools/E7AnniverI03001.png	Assets/Product/Texture/Image/IconToolsSp/E7AnniverI03001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/E7AnniverD01003.png	MERU			
+3056067	Assets/Product/Texture/Image/IconTools/E7AnniverI01001.png	Assets/Product/Texture/Image/IconToolsSp/E7AnniverI01001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/E7AnniverD01001.png	MERU			
+3066067	Assets/Product/Texture/Image/IconTools/E7AnniverI02001.png	Assets/Product/Texture/Image/IconToolsSp/E7AnniverI02001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/E7AnniverD01002.png	MERU			
 3015061	Assets/Product/Texture/Image/IconTools/ECerberusI01001.png	Assets/Product/Texture/Image/IconToolsSp/ECerberusI01001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/ECerberusD01001.png	Usu			
 3025061	Assets/Product/Texture/Image/IconTools/ECerberusI02001.png	Assets/Product/Texture/Image/IconToolsSp/ECerberusI02001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/ECerberusD01002.png	Usu			
 3035061	Assets/Product/Texture/Image/IconTools/ECerberusI03001.png	Assets/Product/Texture/Image/IconToolsSp/ECerberusI03001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/ECerberusD01003.png	Usu			
@@ -942,3 +951,9 @@
 3045650	Assets/Product/Texture/Image/IconTools/EEnI01001.png	Assets/Product/Texture/Image/IconToolsSp/EEnI01001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/EEnD01001.png	yu-ri			
 3055650	Assets/Product/Texture/Image/IconTools/EEnI02001.png	Assets/Product/Texture/Image/IconToolsSp/EEnI02001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/EEnD02001.png	yu-ri			
 3065650	Assets/Product/Texture/Image/IconTools/EEnI03001.png	Assets/Product/Texture/Image/IconToolsSp/EEnI03001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/EEnD03001.png	yu-ri			
+3015073	Assets/Product/Texture/Image/IconTools/EGrayravenI01001.png	Assets/Product/Texture/Image/IconToolsSp/EGrayravenI01001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/EGrayravenD01001.png	Fish Farming			
+3025073	Assets/Product/Texture/Image/IconTools/EGrayravenI02001.png	Assets/Product/Texture/Image/IconToolsSp/EGrayravenI02001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/EGrayravenD01002.png	Fish Farming			
+3035073	Assets/Product/Texture/Image/IconTools/EGrayravenI03001.png	Assets/Product/Texture/Image/IconToolsSp/EGrayravenI03001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/EGrayravenD01003.png	Fish Farming			
+3045073	Assets/Product/Texture/Image/IconTools/EGrayravenI01001.png	Assets/Product/Texture/Image/IconToolsSp/EGrayravenI01001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/EGrayravenD01001.png	Fish Farming			
+3055073	Assets/Product/Texture/Image/IconTools/EGrayravenI02001.png	Assets/Product/Texture/Image/IconToolsSp/EGrayravenI02001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/EGrayravenD01002.png	Fish Farming			
+3065073	Assets/Product/Texture/Image/IconTools/EGrayravenI03001.png	Assets/Product/Texture/Image/IconToolsSp/EGrayravenI03001Sp.png		Assets/Product/Texture/Image/RoleWaferLihui/EGrayravenD01003.png	Fish Farming			

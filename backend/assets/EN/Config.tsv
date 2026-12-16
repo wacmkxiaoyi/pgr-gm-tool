@@ -369,7 +369,7 @@ RelieveFubenBossSingleTeamAstrict	int	0
 AreaMaxProtectScore	int	2
 ArenaProtectNotApplicable	string	7
 BosssInshotTalentSlotMax	int	1
-PlayerChangeGenderInterval	int	2592000
+PlayerChangeGenderInterval	int	30
 PlayerFirstSetGenderReward	int	64400
 Maverick3TalentCoinId	int	97038
 RandomBackgroundCountLimit	int	20
@@ -381,8 +381,12 @@ InitTeamName	string	Team
 CloudGameRefundMailId	int	13
 CloudGameRefundNegativeMailId	int	14
 LittleYKPurchasePackageId	int	10006
+SeasonCardPurchasePackageId	int	10009
 YKPurchasePackageEnCID	int	90032
 UseItemSpecialDropItemId	int	40693
 UseItemSpecialDropId	int	1050
 UseItemSpecialDropTimeId	int	50114
 Regression4YKPurchaseGiftId	int	308
+AnnounceRecruitCdSec	int	30
+AnnounceRecruitTitleLimit	int	40
+SeasonCardCPurchasePackageId	int	90945

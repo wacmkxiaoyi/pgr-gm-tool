@@ -3048,6 +3048,29 @@
         }
       }
     },
+    "bounty_challenge": {
+      "type": "object",
+      "default": null,
+      "schema": {
+        "ActivityId": {
+          "type": "number",
+          "default": 0
+        },
+        "SelectedMonsterId": {
+          "type": "number",
+          "default": 0
+        },
+        "SelectedDifficulty": {
+          "type": "number",
+          "default": 0
+        },
+        "Monsters": {
+          "type": "object",
+          "default": {},
+          "description": "Per-monster progress keyed by monster ID strings, with PassedDifficulties and BestTimeCost"
+        }
+      }
+    },
     "maintainer_action": {
       "type": "object",
       "schema": {
@@ -4487,6 +4510,31 @@
       "type": "number",
       "default": 14000001,
       "description": "background Id"
+    },
+    "use_main_ui_skin_id": {
+      "type": "number",
+      "default": 35000001
+    },
+    "owned_main_ui_skin_ids": {
+      "type": "array",
+      "default": [],
+      "schema": {
+        "type": "number"
+      }
+    },
+    "evolution_head_portrait_received_character_ids": {
+      "type": "array",
+      "default": [],
+      "schema": {
+        "type": "number"
+      }
+    },
+    "evolution_head_portrait_consumed_effect_character_ids": {
+      "type": "array",
+      "default": [],
+      "schema": {
+        "type": "number"
+      }
     },
     "team_groups": {
       "type": "array",
@@ -11085,6 +11133,52 @@
               "type": "boolean",
               "default": false
             },
+            "UnlockSeniorManualIds": {
+              "type": "array",
+              "default": [],
+              "schema": {
+                "type": "number"
+              }
+            },
+            "ReissueExtRewardPlanIds": {
+              "type": "array",
+              "default": [],
+              "schema": {
+                "type": "number"
+              }
+            },
+            "ClaimedPlanAdditionRewardIds": {
+              "type": "array",
+              "default": [],
+              "schema": {
+                "k": {
+                  "type": "number"
+                },
+                "v": {
+                  "type": "array",
+                  "default": [],
+                  "schema": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "ClaimedManualAdditionRewardIds": {
+              "type": "array",
+              "default": [],
+              "schema": {
+                "k": {
+                  "type": "number"
+                },
+                "v": {
+                  "type": "array",
+                  "default": [],
+                  "schema": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
             "ClaimedRewardIds": {
               "type": "array",
               "default": [],
@@ -12260,6 +12354,11 @@
     "spent_totals": {
       "type": "object",
       "default": {}
+    },
+    "item_recycle_batches": {
+      "type": "object",
+      "default": {},
+      "description": "Expiry batches keyed by item ID string"
     },
     "chat_emoji_reward_plans": {
       "type": "object",

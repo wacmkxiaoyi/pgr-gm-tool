@@ -67,7 +67,7 @@
 66	2496001	1	1	[34000]	[25]	1	1	47	1200	Harmony Absorption: Piece count for Memory Set effects +2	90																
 67	2506001	1	1	[34000]	[25]	1	1	47	1200	Harmony Absorption: Piece count for Memory Set effects +2	90																
 68	2516001	1	1	[34000]	[25]	1	1	47	1200	Harmony Absorption: Piece count for Memory Set effects +2	90																
-69	2526001	1	1	[34000]	[25]	1	1	47	1200	Piece count for Memory Set effects +2	90	true	Harmony Absorption	[-668.0,-631.2999]	[107.3,249.0]	"[""494.8,151|243.36,7.78|188,7.78"",""520.21,115.8|243.36,7.78|188,7.78""]"	0.3689	0.4	-24.1	2.25							
+69	2526001	1	1	[34000]	[25]	1	1	47	1200	Piece count for Memory Set effects +2	90	true	Harmony Absorption	[-668.0,-631.2999]	[107.3,249.0]	"[""494.8,151|243.36,7.78|188,7.78"",""520.21,115.8|243.36,7.78|188,7.78""]"	-1.2999	0.4	-23.1399	2.25	15.6199						
 70	2536001	1	1	[34000]	[25]	1	1	47	1200	Harmony Absorption: Piece count for Memory Set effects +2	90																
 71	2546001	1	1	[34000]	[25]	1	1	47	1200	Harmony Absorption: Piece count for Memory Set effects +2	90																
 72	2556001	1	1	[34000]	[25]	1	1	47	1200	Harmony Absorption: Piece count for Memory Set effects +2	90																
@@ -104,3 +104,4 @@
 103	2596001	6	2_4	[34001]	[5]	3				Signature [Ember Renewal] Level +1			Signature Harmony — 2	"["""","""","""","""",-629.2999,-586.9,-575.7999]"	"["""","""","""","""",159.3,206.6,262.1]"	"["""","""","""","""",""344.2,-185|191.9,18.5|140.9,18.5"",""344.2,-185|191.9,18.5|140.9,18.5"",""344.2,-185|191.9,18.5|140.9,18.5""]"	0.33	1.08	-21.1935	6.999	-5.4029	86.1999			1381003	1383170	1
 104	2596001	7	2_5	[34001]	[5]	3				Signature [Ember Renewal] Level +1			Signature Harmony — 3	"["""","""","""","""","""",-14.3999,-615.0999]"	"["""","""","""","""","""",-255.6,-171.5]"	"["""","""","""","""","""",""-278.5,342.9|-187.49,2.3|-149.31,2.3"",""369.7,18.5|140.9,18.5""]"	-0.5899	-0.0099	-21.5	-4.4	10.1999	50.5999			1381003	1383170	1
 105	2706001	1	1	[34000]	[25]	1	1	47	1200	Harmony Absorption: Piece count for Memory Set effects +2	90																
+106	2716001	1	1	[34000]	[25]	1	1	47	1200	Harmony Absorption: Piece count for Memory Set effects +2	90																

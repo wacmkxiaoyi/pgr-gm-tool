@@ -43,6 +43,17 @@ def get_item_max_count(item_id: int) -> int:
 
 
 @lru_cache(maxsize=1)
+def get_item_batch_durations() -> dict[int, int]:
+    durations = {}
+    for row in TSVReader(ITEM_TSV_PATH, typed=True).data:
+        item_id = parse_int(row.get("Id"))
+        duration = parse_int(row.get("Duration"))
+        if item_id is not None and duration and duration > 0 and parse_int(row.get("TimelinessType")) == 3:
+            durations[item_id] = duration
+    return durations
+
+
+@lru_cache(maxsize=1)
 def get_item_name_map() -> dict[int, str]:
     return {item_id: entry["name"] for item_id, entry in get_item_entries_map().items() if entry["name"]}
 

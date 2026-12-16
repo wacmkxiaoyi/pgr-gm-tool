@@ -23,7 +23,8 @@ def local_build(tmp_path, monkeypatch, request):
     monkeypatch.setattr(Path, 'home', classmethod(lambda cls: tmp_path))
     base = tmp_path / 'Library' / 'Application Support' if macos else tmp_path
     root = base / 'AscNetLauncher' / 'local'
-    server = root / 'build' / ('9' * 40) / 'server'
+    revision = '3c0383eeb9ac498bd6ccab755c1526f846357f89'
+    server = root / 'build' / revision / 'server'
     (server / 'Configs').mkdir(parents=True)
     dotnet = 'dotnet' if macos else 'dotnet.exe'
     mongod = 'mongod' if macos else 'mongod.exe'
@@ -34,7 +35,8 @@ def local_build(tmp_path, monkeypatch, request):
               'SDKServer': {'HttpPort': 80}}
     (server / 'Configs' / 'config.json').write_text(json.dumps(config), encoding='utf-8')
     (root / 'config.json').write_text(json.dumps(config), encoding='utf-8')
-    state = {'schemaVersion': 1, 'serverDirectory': str(server), 'resourceDirectory': str(server),
+    state = {'schemaVersion': 1, 'revision': revision, 'repository': 'reiserFSs/InfiniteLoop',
+             'serverDirectory': str(server), 'resourceDirectory': str(server), 'patchDirectory': str(server.parent / 'patch'),
              'dotnet': str(server / dotnet), 'mongod': str(server / mongod),
              'sdkPort': 42001, 'gamePort': 42002, 'mongoPort': 42003}
     (root / 'build-state.json').write_text(json.dumps(state), encoding='utf-8')

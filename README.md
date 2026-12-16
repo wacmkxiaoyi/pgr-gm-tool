@@ -2,7 +2,7 @@
 
 A FastAPI-based administration tool for PGR private servers (e.g., `AscNet`) and player data. The backend serves the static frontend, so only one process is required to run the application.
 
-> Current support: InfiniteLoop 4.9 (`3ddfd897ab0a864e0a776c3c6735bbb1eafc95f1`, desktop Launcher 1.1.2). EN and CN TSV assets were refreshed from PGR_Data `323fc3d55`.
+> Current support: InfiniteLoop 7.0 series (`a0339e19682eddc953c1ef313924c5fe58d8bee0`, desktop Launcher 1.2.2). EN 7.0.3 and CN 7.0.4 TSV assets were refreshed from PGR_Data `6a27d4784`.
 
 >[!TIP]
 >If you have any setup question about this tool, it is a good choice to use "Chat with Copilot"
@@ -15,6 +15,16 @@ A FastAPI-based administration tool for PGR private servers (e.g., `AscNet`) and
 > By default, MAX ALL uses the fixed memory resonance labeled **ATK +2.5%**. In-game, this setup grants **ATK +2.5%, DEF +1%, and HP +5%** together. MAX ALL uses this strongest stat-only setup because it does not raise skill levels.
 >
 > **Before switching to custom memory resonances, lower the affected base skill levels in the GM tool.** Keep the effective level (base + memory resonance + weapon Harmony + Border Pact) at **35 or below**, and respect any lower limit for the skill. If the client has no effect data for that level, battles can get stuck loading. The same limit applies if you disable fixed resonance and use recommended resonances instead.
+
+> [!NOTE]
+> - **Use this web GM tool to manage multiple player accounts, maintain the server, or set up a fully built roster in one step.**
+> - If you want to **upgrade and build your own roster as you play**, use the **in-game AscNet Menu** (`Ctrl+Shift+M`) to grant only what you need and choose what to upgrade yourself.
+>
+> For example:
+>
+> In AscNet Menu, **Max out** with `all` upgrades owned characters without replacing their gear or choosing coatings for you. **Add all equipment** puts missing gear in your inventory at **level 1**, without equipping, enhancing, or adding resonances to it. This tool's **MAX ALL** replaces worn gear with upgraded recommended loadouts, applies resonances, and selects the highest-quality available character and weapon coatings and the matching character portrait where supported.
+>
+> See the [full feature comparison](docs/gm-menu-comparison.md).
 
 ## Quick start for [AscNet Launcher](https://github.com/reiserFSs/InfiniteLoop/releases) Users
 
@@ -29,7 +39,7 @@ A FastAPI-based administration tool for PGR private servers (e.g., `AscNet`) and
     - For CN client, use language: `Chinese`
     - For other client (GLO, JP, TW, etc.), use `English` (default)
     > **Do not** mix-use language, some models has been hidden/deleted in CN, **game crashes** may encounter as mixed use.
-5. Make your edits. In **Item Management → Add Item**, search by name and enter a quantity. Limits come from the EN or CN `Item.tsv` selected by the dashboard language.
+5. Make your edits.
 6. Login now and enjoy
 
 ## Detailed User Guide
@@ -146,6 +156,8 @@ Adding a weapon-coating ticket through item management permanently unlocks its m
 
 Item Management checks each normal item's `MaxCount` from the EN or CN `Item.tsv` selected by the dashboard language. Editing a quantity sets the total; adding items checks the existing quantity plus all copies in the request. Blank limits default to 999 for ordinary items and 999,999,999 for money items, matching InfiniteLoop's fallback rules.
 
+For batch-expiring items (`TimelinessType=3`), the inventory shows unexpired stock. Added units get their own expiry based on `Duration`, reductions consume the earliest expiry first, and deleting an item removes its expiry batches.
+
 Editing gender in GM corrects the profile value and preserves `ChangeGenderTime`; it does not complete the game's gender setup on the player's behalf.
 
 The server records the player's last client region in `client_region` (`null` for shared EN tables, or `cn`, `tw`, `kr`, `jp`). GM edits preserve it. The GM language selector controls its own CN/EN resource display; it does not change the player's client region or the server's regional task, mail, monthly-pass and recharge catalogs.
@@ -162,7 +174,7 @@ Daily and weekly task resets follow the server's configured reset boundaries. Th
 
 Clash Reflection's legacy anchor-skipped payout repair runs on server login, once per eligible run, using the saved rotation history and inventory claim receipts. New payouts record `terminal_paid_group_id` and `terminal_skipped_score`; GM edits preserve these markers, timestamps and receipts. Changing balances or stage records does not perform the repair or recalculate War Zone area best scores or Pain Cage Intensive Battle strategy score bonuses. War Zone areas retain independent best scores even when they share a stage.
 
-GM edits preserve the server's `/warzone` difficulty fluctuation and zone override, area/stage best-run wave records, `/ppc` Intensive Battle boss/weakness selections, pending TRPG punishment fights, Arena Forge personal bests, custom keypad settings, mentor progress, and saved team skills and cutscene selections. War Zone wave records are keyed by both area and stage, so areas sharing a stage keep separate timers and scores. Raw stage edits do not reset these records, challenge attempts or weekly progression. `/warzone dmg` changes install-wide scoring in the server runtime's `Configs/simulated_battlefield.local.json`; it is separate from player data and GM's `config.json` editor. Launcher 1.1.2 retains the version-1 build-state contract; client patch updates remain managed by Launcher Setup/Play.
+GM edits preserve the server's `/warzone` difficulty fluctuation and zone override, area/stage best-run wave records, `/ppc` Intensive Battle boss/weakness selections, pending TRPG punishment fights, Arena Forge personal bests, custom keypad settings, mentor progress, and saved team skills and cutscene selections. War Zone wave records are keyed by both area and stage, so areas sharing a stage keep separate timers and scores. Raw stage edits do not reset these records, challenge attempts or weekly progression. `/warzone dmg` changes install-wide scoring in the server runtime's `Configs/simulated_battlefield.local.json`; it is separate from player data and GM's `config.json` editor. Launcher 1.2.2 retains the version-1 build-state contract. Use the Launcher's **Game files** view to update an unsupported pre-7.0 client.
 
 Back up MongoDB before starting an upgraded InfiniteLoop server. When creating unique identity indexes, the server may archive duplicate documents rather than merge their data. GM account password reset is disabled in both the UI and API. GM automatically ends active mentor relationships before deleting an account and preserves graduated student records. For linked accounts, stop the game and SDK servers and leave MongoDB running until deletion completes, so online sessions cannot restore stale relationships.
 
@@ -175,6 +187,8 @@ It also does not resolve MaintainerAction (Operation Guardians) board nodes, cha
 Adding or clearing stage records does not claim or reset chapter treasures, experiment star rewards, weekly activeness rewards, auto-fight rewards, or Stage Memory milestones; those have separate server-owned records. It also does not settle Concert Pre-Heating stages or advance their tasks. Profile edits preserve birthday single-story records, board-effect cooldowns, version-gift claims, and BossInshot talent selections.
 
 The 4.9 activity records for Dreamhouse Tycoon (`sky_tower`), Munchy Pixels (`pacman2`), Dreamscape Disequilibrium (`reform`), and Time Trace (`anniversary_preheating`) are independent of raw stage records. GM profile edits preserve their progress, production reservations, balances and reward receipts. Dreamhouse Tycoon currencies are player activity state, not ordinary inventory balances; its settlement and rewards remain server-managed. A saved activity record does not override the server's availability rules.
+
+Rapid Pursuit (`bounty_challenge`) stores the activity, selected monster and difficulty, cleared difficulties, and best times in the player document. Profile and raw stage edits leave this progress intact. Battle parameters, trial characters, and task settlement are managed by the game server.
 
 When login is disabled, anyone who can reach the application can operate the GM tool. Use this mode only on a trusted local machine or protected network.
 
@@ -292,7 +306,7 @@ The dashboard is assembled on the backend with Jinja2 `{% include %}` directives
 
 `backend/assets/EN/` and `backend/assets/CN/` contain independent TSV datasets. All APIs select the complete dataset using the request's `Accept-Language` header (`en-US` → EN, `zh-CN` → CN; default EN), including names, search, available IDs, and upgrade rules. Parsed and derived tables are cached independently in memory for each language. Changing the dashboard language reloads the page to refresh tables and discard old requests and dialog state.
 
-After refreshing resources, validate EN and CN independently with `get_resource_issues()` from `backend.app.services.player.resource_validation`. The current 4.9.4 datasets pass this cross-table check in both languages; the previously listed character, CUB, weapon-coating and nameplate records resolve correctly. Restart the backend after updating tables to clear its in-memory caches.
+After refreshing resources, validate EN and CN independently with `get_resource_issues()` from `backend.app.services.player.resource_validation`. The current EN 7.0.3 and CN 7.0.4 datasets pass this cross-table check. Restart the backend after updating tables to clear its in-memory caches.
 
 #### Refreshing resource tables
 
@@ -304,7 +318,7 @@ python backend/scripts/tsv_fetcher.py --upstream-dir "....\PGR_Data"
 
 Omit `--upstream-dir` to download from GitHub, or add `--dry-run` to validate without replacing files. EN uses the EN source mappings and CN uses their corresponding CN paths. Both datasets must be prepared successfully before replacement; known legacy root tables are removed after migration. Restart the backend after a resource refresh to clear its in-memory caches.
 
-Max All uses the first `BaseCharacterIds` entry in `TeamRecommendCharacterTarget.tsv` and resolves equipment from `TeamRecommendBaseCharacter.tsv`. Each dataset uses its own language's upstream source for these tables. `MAX_CHARACTER_USE_FIX_MEMORY_RESONANCE` defaults to `true` to retain the fixed memory resonance strategy; when disabled, the selected native recommendation supplies memory resonances. `MAX_CHARACTER_USE_RECOMMEND_HARMONY` defaults to `true` to use the selected recommendation's `WeaponOverrunChoseSuit` (zero means no selected suit); set it to `false` to select a Harmony suit automatically from the equipped memories. Both switches support environment variables and matching command-line options. Partner recommendations are loaded but are not applied by Max All. Single-file conversion targets must start with `EN/` or `CN/`.
+Max All uses the first `BaseCharacterIds` entry in `TeamRecommendCharacterTarget.tsv` and resolves equipment from `TeamRecommendBaseCharacter.tsv`. Each dataset uses its own language's upstream source for these tables. `MAX_CHARACTER_USE_FIX_MEMORY_RESONANCE` defaults to `true` to retain the fixed memory resonance strategy; when disabled, the selected native recommendation supplies memory resonances. `MAX_CHARACTER_USE_RECOMMEND_HARMONY` defaults to `true` to use the selected recommendation's `WeaponOverrunChoseSuit` (zero means no selected suit); set it to `false` to select a Harmony suit automatically from the equipped memories. Both switches support environment variables and matching command-line options. Max All builds and equips a recommended CUB when the selected recommendation provides a valid one; a recommendation without a CUB leaves the existing assignment unchanged. Single-file conversion targets must start with `EN/` or `CN/`.
 
 Database health monitoring is always started. Game-server health monitoring and all server-control routes are registered only when `ENABLE_SERVER_MANAGEMENT` is enabled.
 

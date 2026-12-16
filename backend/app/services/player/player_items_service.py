@@ -15,8 +15,13 @@ from backend.app.db.models import InventoryItemRecord, InventoryListResponse
 from backend.app.db.models.player_items import INVENTORY_COLLECTION_NAME, INVENTORY_ITEMS_SCHEMA_PATH, INVENTORY_ITEM_SCHEMA_PATH
 from backend.app.services.db_schema_runtime import DatabaseSchemaRuntime, CompiledCollectionSchema
 from backend.app.services.constants import DEFAULT_LIST_PAGE_SIZE
+from backend.app.services.player.inventory_batches import (
+    BATCH_FIELD, INVENTORY_SNAPSHOT, active_batches, batch_snapshot_query, write_batches,
+)
 from backend.app.services.player.inventory_creation import insert_inventory_or_read_winner
-from backend.app.services.player.player_items import get_item_max_count, get_item_name_map, get_item_weapon_fashion_map
+from backend.app.services.player.player_items import (
+    get_item_batch_durations, get_item_max_count, get_item_name_map, get_item_weapon_fashion_map,
+)
 from backend.app.services.player.utils import normalize_search_keyword, parse_optional_int
 
 
@@ -35,6 +40,13 @@ class InventoryGrantLimitError(ValueError):
 
 def _is_item_id_protected(item_id: int) -> bool:
     return EXCLUDED_ITEM_ID_MIN <= item_id <= EXCLUDED_ITEM_ID_MAX
+
+
+def _usable_quantity(row, item_id, batch_map, durations, now) -> int | None:
+    duration = durations.get(item_id)
+    if duration is None:
+        return parse_optional_int(row.get("Count"))
+    return sum(active_batches(row, batch_map.get(str(item_id)), now, duration).values())
 
 
 def _inventory_sort_key(item: InventoryItemRecord, item_name_map: dict[int, str], sort_by: InventorySortField) -> tuple[Any, int]:
@@ -108,19 +120,22 @@ class PlayerItemsService:
         current_page = max(1, int(page))
         normalized_page_size = DEFAULT_LIST_PAGE_SIZE if page_size <= 0 else min(int(page_size), DEFAULT_LIST_PAGE_SIZE)
         normalized_keyword = normalize_search_keyword(keyword)
+        durations = get_item_batch_durations()
         client = create_mongo_client(self._settings)
 
         try:
             collection = client[self._settings.mongo_db][INVENTORY_COLLECTION_NAME]
             document = await collection.find_one(
                 {"uid": Int64(uid)},
-                {"items": 1},
+                INVENTORY_SNAPSHOT,
             )
         finally:
             with contextlib.suppress(Exception):
                 client.close()
 
         raw_items = self._sanitize_raw_items(document.get("items") if isinstance(document, dict) else [])
+        batch_map = (document.get(BATCH_FIELD) or {}) if isinstance(document, dict) else {}
+        now = int(time.time())
         item_name_map = get_item_name_map()
         normalized_items: list[InventoryItemRecord] = []
         for raw_item in raw_items:
@@ -128,11 +143,10 @@ class PlayerItemsService:
                 continue
 
             item_id = parse_optional_int(raw_item.get("_id"))
-            quantity = parse_optional_int(raw_item.get("Count"))
-            if item_id is None or quantity is None:
+            if item_id is None or _is_item_id_protected(item_id):
                 continue
-
-            if _is_item_id_protected(item_id):
+            quantity = _usable_quantity(raw_item, item_id, batch_map, durations, now)
+            if quantity is None:
                 continue
 
             if normalized_keyword:
@@ -169,7 +183,7 @@ class PlayerItemsService:
             collection = client[self._settings.mongo_db][INVENTORY_COLLECTION_NAME]
             result = await collection.update_one(
                 {"uid": Int64(uid), "items._id": item_id},
-                {"$pull": {"items": {"_id": item_id}}},
+                {"$pull": {"items": {"_id": item_id}}, "$unset": {f"{BATCH_FIELD}.{item_id}": ""}},
             )
         finally:
             with contextlib.suppress(Exception):
@@ -208,7 +222,10 @@ class PlayerItemsService:
 
             result = await collection.update_one(
                 {"uid": Int64(uid)},
-                {"$pull": {"items": {"_id": {"$in": deletable_item_ids}}}},
+                {
+                    "$pull": {"items": {"_id": {"$in": deletable_item_ids}}},
+                    "$unset": {f"{BATCH_FIELD}.{item_id}": "" for item_id in deletable_item_ids},
+                },
             )
         finally:
             with contextlib.suppress(Exception):
@@ -229,6 +246,9 @@ class PlayerItemsService:
         client = create_mongo_client(self._settings)
         try:
             collection = client[self._settings.mongo_db][INVENTORY_COLLECTION_NAME]
+            duration = get_item_batch_durations().get(item_id)
+            if duration is not None:
+                return await self._set_batch_quantity(collection, uid, item_id, quantity, duration)
             result = await collection.update_one(
                 {"uid": Int64(uid), "items._id": item_id},
                 {"$set": {"items.$.Count": Int64(quantity)}},
@@ -239,6 +259,27 @@ class PlayerItemsService:
 
         return result.modified_count > 0
 
+    async def _set_batch_quantity(self, collection, uid, item_id, quantity, duration) -> bool:
+        for _ in range(3):
+            document = await collection.find_one({"uid": Int64(uid)}, INVENTORY_SNAPSHOT)
+            if not document:
+                return False
+            items = deepcopy(document.get("items") or [])
+            row = self._rows_by_id(items).get(item_id)
+            if row is None:
+                return False
+            now = int(time.time())
+            batch_map = dict(document.get(BATCH_FIELD) or {})
+            batches = active_batches(row, batch_map.get(str(item_id)), now, duration)
+            write_batches(batch_map, item_id, batches, quantity, now, duration)
+            row["Count"] = Int64(quantity)
+            result = await collection.update_one(batch_snapshot_query(document), {
+                "$set": {"items": items, BATCH_FIELD: batch_map},
+            })
+            if result.matched_count:
+                return True
+        raise RuntimeError("Inventory changed during quantity update; retry the inventory update")
+
     async def add_inventory_items(self, uid: int, items: list[dict[str, int]]) -> dict[str, int]:
         fashion_map = get_item_weapon_fashion_map()
         tickets = [item for item in items if item["item_id"] in fashion_map]
@@ -248,6 +289,9 @@ class PlayerItemsService:
             item_id = int(item["item_id"])
             quantities[item_id] = quantities.get(item_id, 0) + int(item["quantity"])
         max_counts = {item_id: get_item_max_count(item_id) for item_id in quantities}
+        durations = {item_id: duration for item_id, duration in get_item_batch_durations().items()
+                     if item_id in quantities}
+        projection = INVENTORY_SNAPSHOT if durations else {"items": 1}
         for item_id, quantity in quantities.items():
             if quantity > max_counts[item_id]:
                 raise InventoryGrantLimitError(item_id, max_counts[item_id])
@@ -283,21 +327,37 @@ class PlayerItemsService:
             collection = client[self._settings.mongo_db][INVENTORY_COLLECTION_NAME]
             document = await collection.find_one(
                 {"uid": Int64(uid)},
-                {"items": 1},
+                projection,
             )
 
             # Retry only writes that MongoDB confirms did not apply. Never retry
             # the preceding weapon-fashion grants as part of inventory recovery.
             for _ in range(3):
                 if document is None:
-                    inventory = self._sanitize_inventory_document({"uid": Int64(uid), "items": [
-                        self.inventory_item_template(item_id, quantity) for item_id, quantity in quantities.items()
-                    ]})
-                    document = await insert_inventory_or_read_winner(collection, inventory)
+                    fields = self._batch_grant_fields({}, quantities, durations, max_counts) if durations else {
+                        "items": [self.inventory_item_template(item_id, quantity) for item_id, quantity in quantities.items()]
+                    }
+                    inventory = self._sanitize_inventory_document({"uid": Int64(uid), **fields})
+                    # Keep ordinary inventories sparse; 4.9 also has no batch map.
+                    if not durations:
+                        inventory.pop(BATCH_FIELD, None)
+                    document = await insert_inventory_or_read_winner(collection, inventory, projection)
                     if document is None:
                         created_count += len(quantities)
                         updated_count += len(inventory_items) - len(quantities)
                         break
+
+                if durations:
+                    fields = self._batch_grant_fields(document, quantities, durations, max_counts)
+                    existing_ids = self._rows_by_id(document.get("items") or [])
+                    new_count = len(quantities.keys() - existing_ids)
+                    result = await collection.update_one(batch_snapshot_query(document), {"$set": fields})
+                    if result.matched_count:
+                        created_count += new_count
+                        updated_count += len(inventory_items) - new_count
+                        break
+                    document = await collection.find_one({"uid": Int64(uid)}, projection)
+                    continue
 
                 raw_items = document.get("items")
                 existing_ids = set()
@@ -339,7 +399,7 @@ class PlayerItemsService:
                     created_count += len(new_ids)
                     updated_count += len(inventory_items) - len(new_ids)
                     break
-                document = await collection.find_one({"uid": Int64(uid)}, {"items": 1})
+                document = await collection.find_one({"uid": Int64(uid)}, projection)
             else:
                 raise RuntimeError("Inventory changed during grant; retry the inventory update")
         finally:
@@ -352,29 +412,64 @@ class PlayerItemsService:
             "updated_count": updated_count,
         }
 
+    @staticmethod
+    def _rows_by_id(rows):
+        result = {}
+        for row in rows:
+            if isinstance(row, dict) and (item_id := parse_optional_int(row.get("_id"))) is not None:
+                result.setdefault(item_id, row)
+        return result
+
+    def _batch_grant_fields(self, document, quantities, durations, max_counts):
+        now = int(time.time())
+        rows = deepcopy(document.get("items") or [])
+        existing = self._rows_by_id(rows)
+        batch_map = dict(document.get(BATCH_FIELD) or {})
+        for item_id, increment in quantities.items():
+            row = existing.get(item_id)
+            duration = durations.get(item_id)
+            if duration is not None:
+                batches = active_batches(row, batch_map.get(str(item_id)), now, duration)
+                current = sum(batches.values())
+            else:
+                current = row.get("Count", 0) if row is not None else 0
+            quantity = current + increment
+            if quantity > max_counts[item_id]:
+                raise InventoryGrantLimitError(item_id, max_counts[item_id])
+            if duration is not None:
+                write_batches(batch_map, item_id, batches, quantity, now, duration)
+            if row is None:
+                rows.append(self.inventory_item_template(item_id, quantity))
+            else:
+                row["Count"] = Int64(quantity)
+        return {"items": rows, BATCH_FIELD: batch_map}
+
     async def get_inventory_quantities(self, uid: int) -> dict[int, int]:
         client = create_mongo_client(self._settings)
         try:
             collection = client[self._settings.mongo_db][INVENTORY_COLLECTION_NAME]
             document = await collection.find_one(
                 {"uid": Int64(uid)},
-                {"items": 1},
+                INVENTORY_SNAPSHOT,
             )
         finally:
             with contextlib.suppress(Exception):
                 client.close()
 
         raw_items = self._sanitize_raw_items(document.get("items") if isinstance(document, dict) else [])
+        batch_map = (document.get(BATCH_FIELD) or {}) if isinstance(document, dict) else {}
+        durations = get_item_batch_durations()
+        now = int(time.time())
         quantities: dict[int, int] = {}
         for raw_item in raw_items:
             if not isinstance(raw_item, dict):
                 continue
 
             item_id = parse_optional_int(raw_item.get("_id"))
-            quantity = parse_optional_int(raw_item.get("Count"))
-            if item_id is None or quantity is None:
+            if item_id is None:
                 continue
-
-            quantities[item_id] = quantity
+            quantity = _usable_quantity(raw_item, item_id, batch_map, durations, now)
+            if quantity is not None:
+                quantities[item_id] = quantity
 
         return quantities

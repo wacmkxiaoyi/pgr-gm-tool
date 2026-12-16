@@ -425,10 +425,10 @@ def test_inventory_edits_do_not_record_spending_or_reset_receipts(monkeypatch, o
         expected = {'$set': {'items.$.Count': Int64(30)}}
     elif operation == 'delete':
         assert asyncio.run(service.delete_inventory_item(42, 60))
-        expected = {'$pull': {'items': {'_id': 60}}}
+        expected = {'$pull': {'items': {'_id': 60}}, '$unset': {'item_recycle_batches.60': ''}}
     elif operation == 'clear':
         assert asyncio.run(service.clear_inventory_items_by_keyword(42, '')) == 1
-        expected = {'$pull': {'items': {'_id': {'$in': [60]}}}}
+        expected = {'$pull': {'items': {'_id': {'$in': [60]}}}, '$unset': {'item_recycle_batches.60': ''}}
     else:
         asyncio.run(service.add_inventory_items(42, [{'item_id': 60, 'quantity': 30}]))
         expected = {'$inc': {'items.$[item_60].Count': Int64(30)}}
@@ -619,6 +619,24 @@ def test_purchase_and_decompose_receipts_preserve_current_shapes():
     assert update == {'player_data.Name': 'name'}
 
 
+def _bounty_challenge_sample():
+    return {'ActivityId': 3, 'SelectedMonsterId': 101, 'SelectedDifficulty': 4,
+            'Monsters': {'101': {'PassedDifficulties': [1, 2, 4], 'BestTimeCost': 52},
+                         '102': {'PassedDifficulties': [1]}}}
+
+
+def test_bounty_challenge_preserves_legacy_and_sparse_bson():
+    schema = DatabaseSchemaRuntime().get_collection_schema('players')
+    assert schema.build_default('bounty_challenge') is None
+    assert 'bounty_challenge' not in schema.sanitize_document({}, fill_defaults=False)
+    assert schema.materialize_subpath('bounty_challenge', None) is None
+    state = {'bounty_challenge': _bounty_challenge_sample()}
+    assert BSON.encode(schema.sanitize_document(state, fill_defaults=False)).decode() == state
+    assert schema.materialize_subpath('bounty_challenge', {'ActivityId': 3}) == {
+        'ActivityId': 3, 'SelectedMonsterId': 0, 'SelectedDifficulty': 0, 'Monsters': {},
+    }
+
+
 def test_stage_edit_does_not_reset_boss_period(monkeypatch):
     document = {'_id': 'stage', 'boss_single_activity_no': 2950, 'stages': [],
                 'experiment_star_claims': [{'k': 1, 'v': [2, 3]}]}
@@ -638,7 +656,7 @@ def test_stage_edit_does_not_reset_boss_period(monkeypatch):
         def __getitem__(self, name):
             if name == 'test':
                 return self
-            assert name == 'stages'  # No player state or inventory repair receipts may be written.
+            assert name == 'stages'  # Bounty Challenge and other player progress live in players.
             return collection
 
         def close(self):
@@ -686,7 +704,8 @@ def test_profile_and_rainbow_edits_only_update_requested_fields(monkeypatch, epo
                    'PointRecordInfo': [{'_id': 1, 'PointTypes': [2, 3]}]},
                  **_everyday_sample(), **_small_rewards_sample(), **_reset_cycle_sample(epoch), **_version49_sample(),
                **_trpg_sample(examining=bool(epoch)), **_forge_and_keypad_sample(), **_mentor_and_team_sample(),
-               'transfinite': _transfinite_sample(paid=bool(epoch)), 'simulated_battlefield': _arena_sample(),
+                'transfinite': _transfinite_sample(paid=bool(epoch)), 'simulated_battlefield': _arena_sample(),
+                'bounty_challenge': _bounty_challenge_sample(),
                'boss_inshot': {'characters': [{'character_id': 1011002, 'selected_talents': [7, 0, 9]}]},
                'version47_concert_preheating': {'activity_id': 1, 'completed_stage_ids': [101, 109]}}
     inventory = {'_id': 'inventory', 'items': [{'_id': 5, 'Count': Int64(60)}],
@@ -844,7 +863,10 @@ def _read_persisted_classes(server):
     """
     files = list((server / 'AscNet.Common/Database/BigWorld').glob('*.cs')) + [
         server / 'AscNet.Common/Database/Inventory.cs',
+        server / 'AscNet.Common/Database/Inventory.Recycle.cs',
+        server / 'AscNet.Common/Database/Models/BountyChallengeData.cs',
         server / 'AscNet.Common/Database/Player.cs',
+        server / 'AscNet.Common/Database/Player.WheelchairManual.cs',
         server / 'AscNet.Common/Database/Player.ClientRegion.cs',
         server / 'AscNet.Common/Database/Player.Passport.cs',
         server / 'AscNet.Common/Database/Player.Stronghold.cs',
@@ -885,6 +907,8 @@ def _read_persisted_classes(server):
     classes = {}
     pattern = re.compile(r'(?P<attrs>(?:\[[^\n]+?\]\s*)*)public\s+(?P<type>[\w.<>?, \[\]]+)\s+(?P<name>\w+)\s*\{\s*get;\s*set;\s*\}')
     for file in files:
+        if file.name in {'Inventory.Recycle.cs', 'BountyChallengeData.cs'} and not file.is_file():
+            continue  # Optional when verifying older InfiniteLoop checkouts.
         text = file.read_text(encoding='utf-8-sig')
         # Match property bodies with a single brace pair; also handle the new
         # one-line profile DTO. Multiline classes end at their own indentation.
@@ -921,6 +945,10 @@ def test_latest_schema_against_actual_server_types_and_mongodb_driver(transfinit
     spent_totals = next(prop for prop in classes['Inventory'] if prop['name'] == 'SpentTotals')
     assert spent_totals['type'].strip() == 'Dictionary<string, long>'
     assert 'BsonElement("spent_totals")' in spent_totals['attrs']
+    batch_prop = next((prop for prop in classes['Inventory'] if prop['name'] == 'ItemRecycleBatches'), None)
+    if batch_prop is not None:
+        assert batch_prop['type'].strip() == 'Dictionary<string, List<ItemRecycleData>>'
+        assert 'BsonElement("item_recycle_batches")' in batch_prop['attrs']
     arena_properties = {prop['name']: prop for prop in classes['SimulatedBattlefieldState']}
     arena_types = {
         'ArenaFluctuationLevel': ('arena_fluctuation_level', 'int'),
@@ -993,6 +1021,20 @@ def test_latest_schema_against_actual_server_types_and_mongodb_driver(transfinit
         'spent_totals': 'Dictionary<string, long>',
     }
     roots.update({f'simulated_battlefield.{field}': type_name for field, type_name in arena_types.values()})
+    if batch_prop is not None:
+        roots.update({
+            'item_recycle_batches': 'Dictionary<string, List<ItemRecycleData>>',
+            'wheelchair_manual_states': 'Dictionary<int, WheelchairManualState>',
+            'use_main_ui_skin_id': 'int',
+            'owned_main_ui_skin_ids': 'List<int>',
+            'evolution_head_portrait_received_character_ids': 'List<int>',
+            'evolution_head_portrait_consumed_effect_character_ids': 'List<int>',
+        })
+    if 'BountyChallengeData' in classes:
+        prop = next(prop for prop in classes['Player'] if prop['name'] == 'BountyChallenge')
+        assert prop['type'].strip() == 'BountyChallengeData?'
+        assert 'BsonElement("bounty_challenge")' in prop['attrs']
+        roots['bounty_challenge'] = 'BountyChallengeData'
     primitives = {'int', 'uint', 'long', 'float', 'double', 'bool', 'string', 'byte', 'object', 'Int32', 'UInt32', 'Int64', 'UInt64', 'Boolean', 'String', 'Single', 'Double', 'Byte', 'List', 'Dictionary', 'HashSet', 'dynamic'}
     emitted = set()
     declarations = []
@@ -1023,6 +1065,17 @@ def test_latest_schema_against_actual_server_types_and_mongodb_driver(transfinit
             key, value_type = inner.split(',', 1)
             if node['type'] == 'object':
                 inner_type = value_type.strip()
+                if inner_type == 'BountyChallengeMonsterProgress':
+                    return {'101': build(inner_type, {'schema': {
+                        'PassedDifficulties': {'type': 'array', 'schema': {'type': 'number'}},
+                        'BestTimeCost': {'type': 'number'},
+                    }})}
+                if inner_type == 'List<ItemRecycleData>':
+                    return {'90030': build(inner_type, {'schema': {'schema': {
+                        '_id': {'type': 'number', 'default': 90030},
+                        'RecycleTime': {'type': 'number', 'default': 2**40},
+                        'RecycleCount': {'type': 'number', 'default': 3},
+                    }}})}
                 if inner_type == 'List<int>':
                     return {'WaveCostTimes': [1, 2], 'TimePointScore': []}
                 if inner_type in {'Theatre5DlcVector2', 'Theatre5DlcVector3'}:
@@ -1072,11 +1125,16 @@ def test_latest_schema_against_actual_server_types_and_mongodb_driver(transfinit
             return characters_schema
         if name == 'experiment_star_claims':
             return runtime.get_collection_schema('stages')
-        if name in ('spent_totals', 'transfinite_receipts'):
+        if name in ('spent_totals', 'transfinite_receipts', 'item_recycle_batches'):
             return runtime.get_collection_schema('inventory')
         return schema
 
     payload = {name: build(type_name, root_schema(name).resolve(name)) for name, type_name in roots.items()}
+    if 'bounty_challenge' in payload:
+        payload['bounty_challenge'] = None if transfinite_state == 'absent' else _bounty_challenge_sample()
+        if payload['bounty_challenge'] is not None:
+            # The reduced C# types do not use AscNet's sparse serializer.
+            payload['bounty_challenge']['Monsters']['102']['BestTimeCost'] = 0
     for name, value in _mentor_and_team_sample().items():
         if name == 'mentor':
             payload[name].update({k: v for k, v in value.items() if k != 'students'})
