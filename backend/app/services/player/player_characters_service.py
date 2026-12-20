@@ -636,11 +636,23 @@ class PlayerCharactersService:
             else:
                 existing_fashion["IsLock"] = False
 
-    def _normalize_character_head_info(self, character: dict[str, Any], character_id: int, awaken_level: int) -> None:
+    def _normalize_character_head_info(
+        self, character: dict[str, Any], character_id: int, awaken_level: int,
+        fashion_id: int | None = None, *, preserve_dynamic: bool = False,
+    ) -> None:
         default_fashion_id = get_character_default_fashion_id_map().get(character_id)
         head_info = character.get("CharacterHeadInfo")
         normalized_head_info = head_info if isinstance(head_info, dict) else {}
         head_fashion_id = parse_optional_int(normalized_head_info.get("HeadFashionId"))
+        # Preserve the server's existing EvolutionDynamic selection. Selecting a
+        # different head explicitly can still replace it.
+        if (default_fashion_id and head_fashion_id == default_fashion_id
+                and parse_optional_int(normalized_head_info.get("HeadFashionType")) == 3
+                and (parse_optional_int(character.get("Quality")) or 0) >= 6
+                and (preserve_dynamic or fashion_id in (None, default_fashion_id))):
+            return
+        if fashion_id is not None:
+            head_fashion_id = fashion_id
         if head_fashion_id is None or head_fashion_id <= 0:
             head_fashion_id = default_fashion_id
         if head_fashion_id is None:
@@ -913,9 +925,9 @@ class PlayerCharactersService:
         updated_gather_rewards.update(awaken_rewards)
         awaken_level = _resolve_awaken_level(character_id, updated_gather_rewards, character_exhibitions_map)
         self._unlock_exhibition_fashions(fashions, character_id, awaken_level)
-        if selected_fashion_id is not None:
-            target_character["CharacterHeadInfo"] = {"HeadFashionId": selected_fashion_id}
-        self._normalize_character_head_info(target_character, character_id, awaken_level)
+        self._normalize_character_head_info(
+            target_character, character_id, awaken_level, selected_fashion_id, preserve_dynamic=True,
+        )
         weapon_fashions = self._apply_best_weapon_fashion(weapon_fashions, character_id)
 
         return characters, fashions, equips, weapon_fashions, sorted(updated_gather_rewards)
@@ -1417,8 +1429,7 @@ class PlayerCharactersService:
                 fashions[fashion_index]["IsLock"] = False
 
             awaken_level = parse_optional_int(target_character.get("LiberateLv")) or 1
-            target_character["CharacterHeadInfo"] = {"HeadFashionId": fashion_id}
-            self._normalize_character_head_info(target_character, character_id, awaken_level)
+            self._normalize_character_head_info(target_character, character_id, awaken_level, fashion_id)
             head_info = target_character["CharacterHeadInfo"]
             result = await characters_collection.update_one(
                 matching_uid_query(uid),

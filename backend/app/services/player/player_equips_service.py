@@ -2042,7 +2042,7 @@ class PlayerEquipsService:
             collection = client[self._settings.mongo_db][CHARACTERS_COLLECTION_NAME]
             document = await collection.find_one(
                 matching_uid_query(uid),
-                {"equips": 1},
+                {"equips": 1, "characters._id": 1},
             )
         finally:
             with contextlib.suppress(Exception):
@@ -2085,7 +2085,19 @@ class PlayerEquipsService:
         character_id = int(payload.CharacterId)
         awake_enabled = bool(payload.Awake) if payload.Awake is not None else None
 
-        if not _is_valid_weapon_resonance_entry(template_id, slot, entry_type, template_id_value, character_id):
+        pools = get_equip_resonance_map().get(template_id)
+        stars = get_equip_star_map().get(template_id)
+        allows_unbound = stars == 5 and pools is not None and not pools[1]
+        owned_characters = document.get("characters") or []
+        if (
+            character_id < 0
+            or (character_id == 0 and not allows_unbound)
+            or (character_id > 0 and not any(
+                isinstance(character, dict) and parse_optional_int(character.get("_id")) == character_id
+                for character in owned_characters
+            ))
+            or not _is_valid_weapon_resonance_entry(template_id, slot, entry_type, template_id_value, character_id)
+        ):
             raise ValueError("equips.resonance_invalid")
 
         new_entry = WeaponResonanceRecord(

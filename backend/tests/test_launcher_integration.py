@@ -23,7 +23,7 @@ def local_build(tmp_path, monkeypatch, request):
     monkeypatch.setattr(Path, 'home', classmethod(lambda cls: tmp_path))
     base = tmp_path / 'Library' / 'Application Support' if macos else tmp_path
     root = base / 'AscNetLauncher' / 'local'
-    revision = '3c0383eeb9ac498bd6ccab755c1526f846357f89'
+    revision = 'f874f119a4614299ad0f6f8b89a86bbbb5c359ea'
     server = root / 'build' / revision / 'server'
     (server / 'Configs').mkdir(parents=True)
     dotnet = 'dotnet' if macos else 'dotnet.exe'

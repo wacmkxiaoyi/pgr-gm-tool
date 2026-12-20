@@ -327,6 +327,7 @@ const messages = {
       equipDetailCharPickerEquippedCharacter: '当前装备穿戴角色',
       equipDetailCharPickerConfirm: '确认',
       equipDetailResonanceBindCharFirst: '请先为此槽位绑定角色后再选择共鸣效果。',
+      equipDetailResonanceUnbound: '不绑定角色',
       equipDetailResonanceBindCharBeforeSave: '请先为此槽位绑定角色后再保存。',
       equipDetailResonanceSelectEffectBeforeSave: '请为此槽位选择共鸣效果后再保存。',
       equipDetailCannotGetEquipInfo: '无法获取装备信息。',
@@ -1280,6 +1281,7 @@ const messages = {
       equipDetailCharPickerDesc: 'Choose a character to bind to this resonance slot.',
       equipDetailCharPickerEquippedCharacter: 'Current Equipped Character',
       equipDetailCharPickerConfirm: 'Confirm',
+      equipDetailResonanceUnbound: 'No character binding',
       equipDetailResonanceBindCharFirst:
         'Please bind a character to this slot before selecting a resonance effect.',
       equipDetailResonanceBindCharBeforeSave: 'Please bind a character to this slot before saving.',

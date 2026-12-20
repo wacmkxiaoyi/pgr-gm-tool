@@ -2,7 +2,7 @@
 
 A FastAPI-based administration tool for PGR private servers (e.g., `AscNet`) and player data. The backend serves the static frontend, so only one process is required to run the application.
 
-> Current support: InfiniteLoop 7.0 series (`a0339e19682eddc953c1ef313924c5fe58d8bee0`, desktop Launcher 1.2.2). EN 7.0.3 and CN 7.0.4 TSV assets were refreshed from PGR_Data `6a27d4784`.
+> Current support: InfiniteLoop 7.0 series (`f874f119a4614299ad0f6f8b89a86bbbb5c359ea`, desktop Launcher 1.2.4). EN 7.0.3 and CN 7.0.4 TSV assets were refreshed from PGR_Data `6a27d4784`.
 
 >[!TIP]
 >If you have any setup question about this tool, it is a good choice to use "Chat with Copilot"
@@ -146,6 +146,8 @@ Use **Refresh Status** on the Database Management page to check MongoDB immediat
 
 Single-character and all-character max actions keep one selected skill per skill group and reserve levels for the max weapon's Harmony bonuses. **Account for Border Pact skill level bonuses** is enabled by default and additionally reserves the full-garrison bonuses, regardless of the player's current Border Pact completion or garrison status. Disable it to omit that reservation. These actions preserve Border Pact progress and teams.
 
+Max actions preserve an existing EvolutionDynamic head portrait on a qualified character. In manual memory resonance editing, five-star memories without a character skill pool can use **No character binding**; six-star memories and memories with a character skill pool require an owned character.
+
 InfiniteLoop now sends the actual occupied Border Pact chapters' bonuses as `CharacterSkillPlus` in battle. Full-garrison reservation is not a grant of those bonuses: an empty or partially occupied Border Pact can leave effective levels below the full-garrison target. Disabling reservation can put effective levels above the authored maximum once chapters are occupied.
 
 Raising liberation to Super (level 5), including max actions, initializes an empty `MagicList` to the first configured ball colour for characters with `ExhibitionLimit.SetBallColor`. An existing selection and its metadata are preserved. Lowering liberation below Super removes only the ball IDs listed in `Config.HigherLiberateLvMagicId`, preserving unrelated magic. Ball magic is a battle effect, not an increase to character skill levels.
@@ -174,7 +176,7 @@ Daily and weekly task resets follow the server's configured reset boundaries. Th
 
 Clash Reflection's legacy anchor-skipped payout repair runs on server login, once per eligible run, using the saved rotation history and inventory claim receipts. New payouts record `terminal_paid_group_id` and `terminal_skipped_score`; GM edits preserve these markers, timestamps and receipts. Changing balances or stage records does not perform the repair or recalculate War Zone area best scores or Pain Cage Intensive Battle strategy score bonuses. War Zone areas retain independent best scores even when they share a stage.
 
-GM edits preserve the server's `/warzone` difficulty fluctuation and zone override, area/stage best-run wave records, `/ppc` Intensive Battle boss/weakness selections, pending TRPG punishment fights, Arena Forge personal bests, custom keypad settings, mentor progress, and saved team skills and cutscene selections. War Zone wave records are keyed by both area and stage, so areas sharing a stage keep separate timers and scores. Raw stage edits do not reset these records, challenge attempts or weekly progression. `/warzone dmg` changes install-wide scoring in the server runtime's `Configs/simulated_battlefield.local.json`; it is separate from player data and GM's `config.json` editor. Launcher 1.2.2 retains the version-1 build-state contract. Use the Launcher's **Game files** view to update an unsupported pre-7.0 client.
+GM edits preserve the server's `/warzone` difficulty fluctuation and zone override, area/stage best-run wave records, `/ppc` Intensive Battle boss/weakness selections, pending TRPG punishment fights, Arena Forge personal bests, custom keypad settings, mentor progress, and saved team skills and cutscene selections. War Zone wave records are keyed by both area and stage, so areas sharing a stage keep separate timers and scores. Raw stage edits do not reset these records, challenge attempts, Border Pact or Sequence Pact progress, or weekly progression. `/warzone dmg` changes install-wide scoring in the server runtime's `Configs/simulated_battlefield.local.json`; it is separate from player data and GM's `config.json` editor. Launcher 1.2.4 retains the version-1 build-state contract. Use the Launcher's **Game files** view to update an unsupported pre-7.0 client.
 
 Back up MongoDB before starting an upgraded InfiniteLoop server. When creating unique identity indexes, the server may archive duplicate documents rather than merge their data. GM account password reset is disabled in both the UI and API. GM automatically ends active mentor relationships before deleting an account and preserves graduated student records. For linked accounts, stop the game and SDK servers and leave MongoDB running until deletion completes, so online sessions cannot restore stale relationships.
 

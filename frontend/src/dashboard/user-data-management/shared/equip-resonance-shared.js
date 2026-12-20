@@ -160,6 +160,20 @@ app.hasEquipResonanceSlotData = (slot) => {
   return hasEffect || hasCharacter;
 };
 
+const allowsUnboundMemoryResonance = () => {
+  const templateId = state.currentEquipDetailItem?.TemplateId;
+  const pools = state.equipResonanceMap?.[templateId];
+  return state.currentEquipDetailMode === 'memory' && Number(state.equipStarMap?.[templateId]) === 5 &&
+    Array.isArray(pools?.[1]) && pools[1].length === 0;
+};
+
+const resolveResonanceCharacterId = (slot, entry) => {
+  const value = state._equipResonancePendingCharacter?.[slot] ?? entry?.character_id;
+  if (value == null) return allowsUnboundMemoryResonance() ? 0 : NaN;
+  const id = Number(value);
+  return state.currentEquipDetailMode === 'memory' && !allowsUnboundMemoryResonance() && id === 0 ? NaN : id;
+};
+
 app.canSaveEquipResonanceSlot = (slot) => {
   if (!state._equipResonanceEditSlots?.[slot]) {
     return true;
@@ -169,9 +183,7 @@ app.canSaveEquipResonanceSlot = (slot) => {
     ? state.currentEquipDetailExtraInfo.resonance_info
     : [];
   const entry = resonanceInfo.find((r) => Number(r?.slot) === slot) ?? null;
-  const pendingCharacterId = state._equipResonancePendingCharacter?.[slot];
-  const characterId =
-    pendingCharacterId != null ? Number(pendingCharacterId) : Number(entry?.character_id);
+  const characterId = resolveResonanceCharacterId(slot, entry);
   if (!Number.isFinite(characterId)) {
     return false;
   }
@@ -391,9 +403,7 @@ app.renderEquipResonanceEffectModalRows = () => {
     ? state.currentEquipDetailExtraInfo.resonance_info
     : [];
   const entry = resonanceInfo.find((r) => Number(r?.slot) === slot) ?? null;
-  const pendingCharacterId = state._equipResonancePendingCharacter?.[slot];
-  const characterId =
-    pendingCharacterId != null ? Number(pendingCharacterId) : Number(entry?.character_id);
+  const characterId = resolveResonanceCharacterId(slot, entry);
   if (!Number.isFinite(characterId)) {
     els.tableBody.innerHTML = '';
     els.emptyState.hidden = false;
@@ -497,8 +507,7 @@ app.openEquipResonanceEffectModal = (slot) => {
     ? state.currentEquipDetailExtraInfo.resonance_info
     : [];
   const entry = resonanceInfo.find((r) => Number(r?.slot) === slot) ?? null;
-  const pendingCharId = state._equipResonancePendingCharacter?.[slot];
-  const characterId = pendingCharId != null ? Number(pendingCharId) : Number(entry?.character_id);
+  const characterId = resolveResonanceCharacterId(slot, entry);
   if (!Number.isFinite(characterId)) {
     app.openNoticeModal(app.translate('dashboard.equipDetailResonanceBindCharFirst'), {
       title: app.translate('dashboard.equipDetailCannotSelect'),
@@ -666,9 +675,9 @@ app.renderEquipResonanceBoundCharacterCell = (slot) => {
   const noAvatar = !Number.isFinite(effectiveCharacterId) || effectiveCharacterId === 0;
 
   const characterName =
-    isEditing && noAvatar
-      ? app.translate('common.unselected')
-      : app.getCharacterNameByCharacterId(effectiveCharacterId);
+    allowsUnboundMemoryResonance() && (effectiveCharacterId === 0 || (isEditing && noAvatar))
+      ? app.translate('dashboard.equipDetailResonanceUnbound')
+      : isEditing && noAvatar ? app.translate('common.unselected') : app.getCharacterNameByCharacterId(effectiveCharacterId);
   const characterIconUrl = app.getCharacterIconByCharacterId(effectiveCharacterId);
 
   if (isEditing) {
@@ -698,7 +707,9 @@ app.renderEquipCharacterPickerSummary = () => {
   const hasSelectedCharacter = Number.isFinite(selectedCharacterId) && selectedCharacterId !== 0;
   const selectedCharacterName = hasSelectedCharacter
     ? app.getCharacterNameByCharacterId(selectedCharacterId)
-    : app.translate('common.unselected');
+    : state._equipResonanceCharacterPickerSelectedId === 0
+      ? app.translate('dashboard.equipDetailResonanceUnbound')
+      : app.translate('common.unselected');
   const selectedCharacterIconUrl = hasSelectedCharacter
     ? app.getCharacterIconByCharacterId(selectedCharacterId)
     : '';
@@ -759,9 +770,7 @@ app.openEquipCharacterPickerModal = (slot) => {
     ? state.currentEquipDetailExtraInfo.resonance_info
     : [];
   const entry = resonanceInfo.find((r) => Number(r?.slot) === slot) ?? null;
-  const pendingCharacterId = state._equipResonancePendingCharacter?.[slot];
-  const currentCharacterId =
-    pendingCharacterId != null ? Number(pendingCharacterId) : Number(entry?.character_id);
+  const currentCharacterId = resolveResonanceCharacterId(slot, entry);
 
   state._equipResonanceCharacterPickerSlot = slot;
   state._equipResonanceCharacterPickerSelectedId = Number.isFinite(currentCharacterId)
@@ -849,11 +858,12 @@ app.renderEquipCharacterPickerGrid = () => {
         characterIconMap[id].trim() !== '',
     )
     .sort((a, b) => a - b);
+  if (allowsUnboundMemoryResonance()) characterIds.unshift(0);
 
   weaponResonanceCharacterPickerGrid.innerHTML = characterIds
     .map((id) => {
       const isSelected = id === selectedId;
-      const name = characterNameMap[id] || String(id);
+      const name = id === 0 ? app.translate('dashboard.equipDetailResonanceUnbound') : characterNameMap[id] || String(id);
       const iconUrl = `.${characterIconMap[id]}`;
       const escapedName = app.escapeHtml(name);
       return /* HTML */ `
@@ -863,7 +873,7 @@ app.renderEquipCharacterPickerGrid = () => {
           data-character-picker-id="${id}"
         >
           <span class="character-picker-item-preview">
-            <img src="${iconUrl}" alt="${escapedName}" />
+            ${id === 0 ? '' : `<img src="${iconUrl}" alt="${escapedName}" />`}
           </span>
           <strong>${escapedName}</strong>
         </button>
@@ -1303,8 +1313,7 @@ app.handleEquipResonanceActionClick = (event) => {
       : [];
     const entry = resonanceInfo.find((r) => Number(r?.slot) === slot) ?? null;
     const pendingCharacterId = state._equipResonancePendingCharacter?.[slot];
-    const characterId =
-      pendingCharacterId != null ? Number(pendingCharacterId) : Number(entry?.character_id);
+    const characterId = resolveResonanceCharacterId(slot, entry);
     if (!Number.isFinite(characterId)) {
       app.openNoticeModal(app.translate('dashboard.weaponDetailResonanceBindCharBeforeSave'), {
         title: app.translate('dashboard.equipDetailCannotSave'),

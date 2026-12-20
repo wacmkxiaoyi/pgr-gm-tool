@@ -24,7 +24,7 @@ from backend.app.services.player.player_stages_service import PlayerStagesServic
 from backend.app.services.player.player_equips_service import PlayerEquipsService
 from backend.app.services.player.player_items_service import PlayerItemsService
 from backend.app.services.player.player_characters_service import PlayerCharactersService
-from backend.app.services.player.player_characters import get_character_max_template_map
+from backend.app.services.player.player_characters import get_character_default_fashion_id_map, get_character_max_template_map
 from backend.app.services.player.equips.partner import build_partner_max_save_template, get_partner_entries_map
 from backend.app.utils.resource_language import resource_language
 
@@ -637,6 +637,67 @@ def test_bounty_challenge_preserves_legacy_and_sparse_bson():
     }
 
 
+@pytest.mark.parametrize('template_id, effect_id, character_id, has_skill_pool, allowed', [
+    (3015001, 26, 0, False, True),
+    (3015001, 26, 0, True, False),
+    (3015001, 26, -1, False, False),
+    (3016001, 30, 0, True, False),
+    (3016001, 30, 1011002, True, True),
+    (3016001, 30, 1021001, True, False),
+])
+def test_manual_memory_resonance_binding(monkeypatch, template_id, effect_id, character_id, has_skill_pool, allowed):
+    if template_id == 3015001 and has_skill_pool:
+        resonance_map = dict(player_equips_service.get_equip_resonance_map())
+        resonance_map[template_id] = [[6, 6], [1, 2], []]
+        monkeypatch.setattr(player_equips_service, 'get_equip_resonance_map', lambda: resonance_map)
+    collection = SimpleNamespace(
+        find_one=AsyncMock(return_value={'_id': 'player', 'characters': [{'_id': 1011002}],
+                                        'equips': [{'_id': 1, 'TemplateId': template_id}]}),
+        update_one=AsyncMock(return_value=SimpleNamespace(matched_count=1, modified_count=1)),
+    )
+
+    class Client:
+        def __getitem__(self, name):
+            return self if name == 'test' else collection
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(player_equips_service, 'create_mongo_client', lambda _: Client())
+    service = PlayerEquipsService(SimpleNamespace(mongo_db='test'), DatabaseSchemaRuntime())
+    payload = SimpleNamespace(Slot=1, Type=1, TemplateId=effect_id, CharacterId=character_id, Awake=None)
+    if allowed:
+        result = asyncio.run(service.set_memory_resonance(42, 1, payload))
+        assert result.CharacterId == character_id
+        resonance = collection.update_one.await_args.args[1]['$set']['equips'][0]['ResonanceInfo'][0]
+        assert resonance['CharacterId'] == character_id
+        assert resonance['TemplateId'] == effect_id
+    else:
+        with pytest.raises(ValueError, match='equips.resonance_invalid'):
+            asyncio.run(service.set_memory_resonance(42, 1, payload))
+        collection.update_one.assert_not_awaited()
+
+
+def test_max_character_preserves_evolution_dynamic_head_with_a_different_outfit():
+    character_id = 1021003
+    default_fashion = get_character_default_fashion_id_map()[character_id]
+    selected_fashion = default_fashion + 1
+    head = {'HeadFashionId': default_fashion, 'HeadFashionType': 3}
+    target = {'_id': character_id, 'Quality': 6, 'CharacterHeadInfo': dict(head)}
+    service = PlayerCharactersService(SimpleNamespace(), DatabaseSchemaRuntime())
+    service._apply_max_character_template(
+        target_character=target, characters=[target], fashions=[], equips=[], weapon_fashions=[],
+        gather_rewards=set(), template={'fashion': {'SelectedFashionId': selected_fashion}},
+        consider_border_pact=False,
+    )
+    assert target['FashionId'] == selected_fashion
+    assert target['CharacterHeadInfo'] == head
+    service._normalize_character_head_info(target, character_id, 4, default_fashion)
+    assert target['CharacterHeadInfo'] == head
+    service._normalize_character_head_info(target, character_id, 4, selected_fashion)
+    assert target['CharacterHeadInfo'] == {'HeadFashionId': selected_fashion, 'HeadFashionType': 2}
+
+
 def test_stage_edit_does_not_reset_boss_period(monkeypatch):
     document = {'_id': 'stage', 'boss_single_activity_no': 2950, 'stages': [],
                 'experiment_star_claims': [{'k': 1, 'v': [2, 3]}]}
@@ -656,7 +717,7 @@ def test_stage_edit_does_not_reset_boss_period(monkeypatch):
         def __getitem__(self, name):
             if name == 'test':
                 return self
-            assert name == 'stages'  # Bounty Challenge and other player progress live in players.
+            assert name == 'stages'  # Bounty Challenge, Border Pact and Sequence Pact live in players.
             return collection
 
         def close(self):
@@ -706,6 +767,8 @@ def test_profile_and_rainbow_edits_only_update_requested_fields(monkeypatch, epo
                **_trpg_sample(examining=bool(epoch)), **_forge_and_keypad_sample(), **_mentor_and_team_sample(),
                 'transfinite': _transfinite_sample(paid=bool(epoch)), 'simulated_battlefield': _arena_sample(),
                 'bounty_challenge': _bounty_challenge_sample(),
+                'assign': {'groups': [{'group_id': 11, 'count': 1, 'is_perfect': True}]},
+                'awareness': {'challenges': [{'chapter_id': 3, 'count': 1, 'finish_stage_ids': [10430110]}]},
                'boss_inshot': {'characters': [{'character_id': 1011002, 'selected_talents': [7, 0, 9]}]},
                'version47_concert_preheating': {'activity_id': 1, 'completed_stage_ids': [101, 109]}}
     inventory = {'_id': 'inventory', 'items': [{'_id': 5, 'Count': Int64(60)}],
